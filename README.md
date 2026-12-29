@@ -1,0 +1,83 @@
+# Centreline: live tennis from two Android phones
+
+One phone films and streams to YouTube with the score at the bottom left. The other enters the score. The phones talk directly to each other, so there is no hotspot, account or server for the link.
+
+Both phones need Android 8 or newer with Google Play services. Only the camera phone needs mobile data.
+
+## Google sign-in
+
+The front page asks for a Google account once on each phone, before the choice of camera or scoring phone. It plays the advert's music once, unless the phone is on silent. It switches on when `app/src/main/res/values/settings.xml` holds a client ID. In Google Auth Platform (console.cloud.google.com) make one project with two clients:
+
+1. Android: package name `app.centreline`, SHA-1 `46:BE:DC:D8:E0:D7:AF:B9:61:CE:BD:8C:8B:C2:E7:ED:51:C8:10:86`
+2. Web application: no addresses needed. Its client ID goes into `settings.xml`. The client secret is not used and must never be put here.
+
+Signing in only identifies the person on that phone. Players, matches and the YouTube key are not uploaded to the account.
+
+## Once
+
+1. Turn on live streaming for your YouTube channel. The first time can take 24 hours.
+2. In YouTube Studio choose Create, Go live, Stream, and copy the stream key.
+3. Open Centreline on the camera phone, choose Camera phone and paste the key.
+4. Open Centreline on the scoring phone, choose Scoring phone and enter the 4-digit code from the camera phone.
+
+## Tournament, category and round
+
+These are optional and chosen before Start match. They show in small letters below the score on the video, on the match pictures and in each player's match list, and are remembered for the next match. To correct them during a match, use Edit score.
+
+A doubles category asks for two players per side, and all four players get their own buttons. Before each game, tap who is serving. From the third game of a set, the player next in the serving order is marked. In a tie-break, only the first server is asked for and the rest follow the order. Change server corrects the server of the current game.
+
+1st fault records a missed first serve and gives no point. Tap it again, or Undo fault, to take it back. A double fault counts its first fault by itself.
+
+In career stats, a player's doubles aces, winners, faults and errors are their own. Break points, points and sets count for both partners.
+
+## Every match
+
+1. Open Centreline on both phones. They connect by themselves.
+2. Plug the camera phone into a power bank, turn on Do Not Disturb and hang it sideways behind the baseline.
+3. On the scoring phone, choose the two players, tap Start match and Go live on YouTube. For each point, tap what happened under the player who did it: Ace, Winner, 1st fault, Double fault or Unforced error. An error gives the point to the other player. If a good shot forced the error, tap Winner for the player who hit it. Only the server can have an ace or double fault. Stats shows the summary at any time.
+4. At the end tap Stop YouTube. Hold the camera phone's screen for 2 seconds, then tap Turn off camera.
+
+## Stats between games
+
+When a game ends, the match stats appear in the middle of the video for 7 seconds with music. The score stays at the bottom left. The next point or an undo takes the stats away at once. The music goes only into the stream: the camera phone makes no sound on court. The court sound is turned down under it, not off. The last game of the match shows Final stats.
+
+## Scoring without a camera phone
+
+On the scoring phone, tap Score without a camera phone. Everything except YouTube works, with no second phone, Bluetooth or internet. Connect camera phone, on the new match page and the match screen, joins one later, even during a match.
+
+## Players and career stats
+
+Player one and Player two are lists. Choose Add new player to take a photo and enter a name and date of birth. Only the name is required.
+
+Players and career stats opens each player's profile: age, matches won and lost, career totals and every match. A match counts when it finishes, or when it is stopped early with New match. Stopped matches add to the stats but not to wins or losses.
+
+Players, photos and results are stored on the scoring phone only. They are not backed up, and uninstalling the app or clearing its data deletes them. Get a parent's permission before adding anyone under 18.
+
+## Umpire voice
+
+The scoring phone calls the score after every point, server's points first: "Fifteen love", "Deuce", "Ad in", "Game, Pillai. Pillai is leading the first set, three two". Undo and Edit score say "Correction" and the right score. Mute at the top of the match screen silences it with one tap, and Unmute brings it back with the current score. Umpire voice changes the voice and plays a sample. It uses the phone's own speech app and works without internet.
+
+## Walkover and retirement
+
+If a player doesn't turn up, start the match and tap Walkover, then choose who wins. A walkover shows in the match list but doesn't count as a match played, won or lost. If play has started, the same button records a retirement: the score and stats are kept and it counts as a win and a loss. Undo takes either back.
+
+## Reset and back
+
+Reset match returns the score to 0-0 with the same players. Undo reset brings the score back until the next point. Back is at the top of every page. Going back from a match keeps it, and Continue returns to it.
+
+## Stats pictures
+
+Download stats on the match screen, or Download match stats on the stats page, makes a picture of the score and stats, during a match or after it. A player's page has Download career stats and, under each match, Download match stats. The players page has Download all players' stats. Share sends the picture to WhatsApp or another app. Save image puts it in the gallery (Android 10 or newer). Pictures never show a date of birth.
+
+## Good to know
+
+- Keep the scoring phone beside the court. If the phones drift out of range, keep scoring: the score catches up when they reconnect.
+- 720p uses about 1.9 GB an hour and needs about 4 to 5 Mbps of steady upload.
+- Keep Centreline open on the camera phone. Android stops the camera when another app takes over the screen.
+- Get the players' permission before filming, and a parent's for anyone under 18.
+
+## Build the app file
+
+Push this folder to GitHub: `.github/workflows/build.yml` builds it and puts Centreline.apk under Releases. Or run `gradle :app:assembleDebug` with Java 17, Gradle 9.7.1 and the Android SDK.
+
+Uses the open source library RootEncoder (Apache 2.0) and Google's Nearby Connections.
