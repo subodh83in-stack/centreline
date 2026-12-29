@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- The Web client ID from Google Auth Platform. It is not a secret. While it is empty, the front page shows Start instead of Continue with Google. -->
+  <string name="google_client_id" translatable="false"></string>
+</resources>
