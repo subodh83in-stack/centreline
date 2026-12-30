@@ -1,11 +1,14 @@
 package app.centreline;
 
 import android.Manifest;
+import android.bluetooth.BluetoothManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.location.LocationManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.nearby.Nearby;
 import com.google.android.gms.nearby.connection.AdvertisingOptions;
 import com.google.android.gms.nearby.connection.ConnectionInfo;
@@ -32,24 +35,25 @@ final class Radio {
     void open(Consumer<String> line);
     void hear(String text);
     void closed();
-    /** The link can't start, usually because Bluetooth or location is off. */
-    void trouble();
+    /** What stops the link, in words for the person holding this phone. Empty when it works again. */
+    void trouble(String why);
   }
 
   private static final String SERVICE = "app.centreline.tennis";
   private final Handler ui = new Handler(Looper.getMainLooper());
   private final ConnectionsClient nearby;
   private final boolean camera;
+  private final Context context;
   private final Ear ear;
   private final Set<String> skip = new HashSet<>();
   private String peer, asking;
   private long heard, askedAt;
   private boolean on;
 
-  Radio(Context c, boolean camera, Ear ear) { nearby = Nearby.getConnectionsClient(c.getApplicationContext()); this.camera = camera; this.ear = ear; }
+  Radio(Context c, boolean camera, Ear ear) { context = c.getApplicationContext(); nearby = Nearby.getConnectionsClient(context); this.camera = camera; this.ear = ear; }
 
   private static String[] permissions() {
-    if (Build.VERSION.SDK_INT >= 33) return new String[]{Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.NEARBY_WIFI_DEVICES};
+    if (Build.VERSION.SDK_INT >= 33) return new String[]{Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.NEARBY_WIFI_DEVICES, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION};
     if (Build.VERSION.SDK_INT >= 31) return new String[]{Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION};
     return new String[]{Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION};
   }
@@ -57,6 +61,8 @@ final class Radio {
   static String[] missing(Context c, String... extra) {
     List<String> l = new ArrayList<>();
     for (String p : permissions()) if (c.checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) l.add(p);
+    // Android ignores a request for precise location that doesn't name approximate location too
+    if (l.contains(Manifest.permission.ACCESS_FINE_LOCATION) && !l.contains(Manifest.permission.ACCESS_COARSE_LOCATION)) l.add(Manifest.permission.ACCESS_COARSE_LOCATION);
     for (String p : extra) if (c.checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) l.add(p);
     return l.toArray(new String[0]);
   }
@@ -98,11 +104,28 @@ final class Radio {
 
   private void look() {
     if (!on || peer != null) return;
-    if (camera) nearby.startAdvertising("Centreline", SERVICE, life, new AdvertisingOptions.Builder().setStrategy(Strategy.P2P_POINT_TO_POINT).build()).addOnFailureListener(e -> later());
-    else nearby.startDiscovery(SERVICE, find, new DiscoveryOptions.Builder().setStrategy(Strategy.P2P_POINT_TO_POINT).build()).addOnFailureListener(e -> later());
+    if (camera) nearby.startAdvertising("Centreline", SERVICE, life, new AdvertisingOptions.Builder().setStrategy(Strategy.P2P_POINT_TO_POINT).build()).addOnSuccessListener(v -> fine()).addOnFailureListener(this::later);
+    else nearby.startDiscovery(SERVICE, find, new DiscoveryOptions.Builder().setStrategy(Strategy.P2P_POINT_TO_POINT).build()).addOnSuccessListener(v -> fine()).addOnFailureListener(this::later);
   }
 
-  private void later() { if (!on) return; ear.trouble(); restart(4000); }
+  private void fine() { if (on) ear.trouble(""); }
+
+  private void later(Exception e) {
+    if (!on) return;
+    int code = e instanceof ApiException ? ((ApiException) e).getStatusCode() : 0;
+    if (code == 8001 || code == 8002) { fine(); return; } // already advertising or searching
+    ear.trouble(why(code));
+    restart(4000);
+  }
+
+  private String why(int code) {
+    if (code >= 8029 && code <= 8039) return "Allow nearby devices and precise location for Centreline in this phone’s settings (code " + code + ").";
+    BluetoothManager b = context.getSystemService(BluetoothManager.class);
+    try { if (b != null && b.getAdapter() != null && !b.getAdapter().isEnabled()) return "Turn on Bluetooth on this phone."; } catch (SecurityException e) { /* the code below says enough */ }
+    LocationManager l = context.getSystemService(LocationManager.class);
+    if (Build.VERSION.SDK_INT >= 28 && l != null && !l.isLocationEnabled()) return "Turn on location on this phone.";
+    return "The phones can’t link yet. Trying again (code " + code + ").";
+  }
 
   private void send(String text) { String p = peer; if (p != null) nearby.sendPayload(p, Payload.fromBytes(text.getBytes(StandardCharsets.UTF_8))); }
 

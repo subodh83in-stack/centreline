@@ -52,7 +52,8 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   private LinearLayout card, keyCard;
   private EditText key;
   private TextView code, line, dim, off;
-  private boolean running, paired, unlocked, picture, radioTrouble;
+  private boolean running, paired, unlocked, picture;
+  private String radioTrouble = "";
   private Map<String, Object> view = Json.of();
   private static final int STATS = 7000;
   private Jingle jingle;
@@ -198,7 +199,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     code.setText(booth.pin());
     String now = !picture ? "Starting the camera" : sending ? "Live on YouTube" : wanted ? "Connecting to YouTube" : "Camera phone";
     if (paired) now += "\nScoring phone connected";
-    else if (radioTrouble) now += "\nTurn on Bluetooth and location";
+    else if (!radioTrouble.isEmpty()) now += "\n" + radioTrouble;
     else if (lock) now += "\nLooking for the scoring phone";
     if (lock) now += "\nLocked. Hold for 2 seconds to unlock";
     if (!error.isEmpty()) now += "\n" + error;
@@ -301,15 +302,15 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
 
   /* ---------- the scoring phone ---------- */
 
-  @Override public void open(Consumer<String> say) { radioTrouble = false; booth.open(say); }
+  @Override public void open(Consumer<String> say) { radioTrouble = ""; booth.open(say); }
 
   @Override public void hear(String text) { booth.hear(text); refresh(); }
 
   @Override public void closed() { booth.closed(); }
 
-  @Override public void trouble() { radioTrouble = true; refresh(); }
+  @Override public void trouble(String why) { radioTrouble = why; refresh(); }
 
-  @Override public void paired(boolean on) { paired = on; radioTrouble = false; unlocked = false; if (running) { bright(); refresh(); } }
+  @Override public void paired(boolean on) { paired = on; radioTrouble = ""; unlocked = false; if (running) { bright(); refresh(); } }
 
   @Override public void view(Map<String, Object> v) {
     view = v;

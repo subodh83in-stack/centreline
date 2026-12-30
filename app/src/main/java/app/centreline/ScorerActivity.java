@@ -33,7 +33,7 @@ public class ScorerActivity extends Activity implements Radio.Ear {
   private Store store;
   private Umpire umpire;
   private java.util.List<Object> voices;
-  private boolean solo;
+  private boolean solo, opened;
   private ValueCallback<Uri[]> photo;
 
   @SuppressLint("SetJavaScriptEnabled")
@@ -80,7 +80,7 @@ public class ScorerActivity extends Activity implements Radio.Ear {
         if (web == null) return;
         Map<String, Object> m = Json.map(Json.parse(text));
         switch (Json.str(m.get("t"))) {
-          case "hello": solo = Boolean.TRUE.equals(m.get("solo")); tell(Json.of("t", "start", "paired", desk.ready(), "save", Build.VERSION.SDK_INT >= 29)); if (voices != null) tell(Json.of("t", "voices", "list", voices)); permit(); break;
+          case "hello": opened = true; solo = Boolean.TRUE.equals(m.get("solo")); tell(Json.of("t", "start", "paired", desk.ready(), "save", Build.VERSION.SDK_INT >= 29)); if (voices != null) tell(Json.of("t", "voices", "list", voices)); permit(); break;
           case "say": umpire.say(Json.str(m.get("text")), Json.str(m.get("voice")), Boolean.TRUE.equals(m.get("add"))); break;
           case "hush": umpire.hush(); break;
           case "solo": solo = Boolean.TRUE.equals(m.get("on")); if (solo) { ui.removeCallbacks(beat); radio.stop(); } else permit(); break;
@@ -170,7 +170,13 @@ public class ScorerActivity extends Activity implements Radio.Ear {
 
   @Override public void closed() { desk.closed(); }
 
-  @Override public void trouble() { tell(Json.of("t", "trouble")); }
+  @Override public void trouble(String why) { tell(Json.of("t", "trouble", "text", why)); }
+
+  /** Back from the phone's settings, perhaps with the missing permission. */
+  @Override protected void onResume() {
+    super.onResume();
+    if (opened && !solo && desk.ready() && Radio.missing(this).length == 0) { tell(Json.of("t", "trouble", "text", "")); go(); }
+  }
 
   @Override public void onBackPressed() { tell(Json.of("t", "back")); }
 
