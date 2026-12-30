@@ -323,8 +323,8 @@ self.phone=m=>{
   else if(m.t==='link'){linked=m.on;if(m.on)known=true;if(m.on){asking=false;trouble='';if(M)post({t:'view',view:plain()})}}
   else if(m.t==='camera'){linked=true;cam=m;if(want!==null&&want===(m.yt!=='off')||m.error)want=null}
   else if(m.t==='refused'){if(m.typed)trouble='That code doesn’t match. Check the camera phone’s screen.'}
-  else if(m.t==='blocked')trouble='Allow Centreline to use nearby devices in this phone’s settings.';
-  else if(m.t==='trouble')trouble='Turn on Bluetooth and location on this phone.';
+  else if(m.t==='blocked')trouble='Allow nearby devices and precise location for Centreline in this phone’s settings.';
+  else if(m.t==='trouble')trouble=m.text||'';
   else if(m.t==='back'){if(back());else if(Date.now()-backAt<3000)return post({t:'close'});else{backAt=Date.now();$('say').textContent='Press back again to leave scoring.';setTimeout(status,3000)}return}
   if(m.t==='camera')status();else ui()};
 try{const d=JSON.parse(store.getItem('match'));if(d){M=d;count();if(!M.ids){M.id=newId();M.at=M.log[0]?.at||Date.now();M.ids=M.n.map(n=>{let k=Object.keys(P).find(q=>P[q].n.toLowerCase()===n.toLowerCase());if(!k){k=newId();P[k]={n,dob:'',pic:''};put('p:'+k,P[k])}return k})}}}catch{M=null}
