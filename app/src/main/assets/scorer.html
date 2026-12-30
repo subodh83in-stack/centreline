@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><title>Centreline scoring</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{--band:#0f4f4b;--dark:#0b2f3a;--ink:#0e2b33;--ball:#e6f04a;--soft:#4c666b;--line:#d3dfde;--fill:#edf4f3;--red:#c9421c}
-*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}button{touch-action:manipulation}.web .nb,body:not(.web) .wb,.web #hc,.web #repair{display:none}
 html,body{height:100%}body{margin:0;background:var(--band);color:#fff;font:17px/1.45 Roboto,system-ui,sans-serif;display:flex;flex-direction:column}
 h1,h2,.num{font-family:"Roboto Condensed","sans-serif-condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.1;margin:0}h1{font-size:32px}p{margin:0}
 button,input,select{font:inherit;color:inherit}
@@ -56,7 +56,7 @@ h1,h2,.num{font-family:Roboto,system-ui,sans-serif;font-weight:800;letter-spacin
 <div id="hw" role="status"><span id="hwn"></span><button id="hout" hidden>Sign out</button></div></div></section>
 <section id="pair" hidden><h1>Enter the code from the camera phone</h1><p>On the other phone, open Centreline and choose Camera phone. Keep both phones close for this step.</p>
 <form id="pf" style="display:grid;gap:12px"><input id="pin" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="4-digit code" placeholder="0000"><button class="ball">Connect</button></form><button class="line" id="alone">Score without a camera phone</button></section>
-<section id="setup" hidden><button class="ball" id="resume" hidden></button><h1>New match</h1><form id="new" style="display:grid;gap:12px">
+<section id="setup" hidden><button class="ball" id="resume" hidden></button><p class="wb">Keep this phone awake during the match. On an iPhone: Settings, Display &amp; Brightness, Auto-Lock, Never. Change it back afterwards.</p><h1>New match</h1><form id="new" style="display:grid;gap:12px">
 <label>Tournament name<input id="et" maxlength="40" autocomplete="off" autocapitalize="words" placeholder="Optional"></label><label>Category<select id="ec"></select></label><label>Round<select id="er"></select></label>
 <label for="n0"><span id="l0">Player one</span><span class="pk"><span id="a0"></span><select id="n0"></select></span></label><div id="w2"><label for="n2"><span id="l2"></span><span class="pk"><span id="a2"></span><select id="n2"></select></span></label></div><label for="n1"><span id="l1">Player two</span><span class="pk"><span id="a1"></span><select id="n1"></select></span></label><div id="w3"><label for="n3"><span id="l3"></span><span class="pk"><span id="a3"></span><select id="n3"></select></span></label></div>
 <label>Format<select id="nf"><option value="3">Best of 3 sets</option><option value="3t">2 sets, then 10-point tie-break</option><option value="1">One set</option><option value="5">Best of 5 sets</option></select></label>
@@ -71,7 +71,7 @@ h1,h2,.num{font-family:Roboto,system-ui,sans-serif;font-weight:800;letter-spacin
 <div class="pk"><span id="pla"></span><div class="row"><button type="button" id="plcam">Take photo</button><button type="button" id="plpic">Choose photo</button></div></div><input type="file" id="fcam" accept="image/*" capture="environment" hidden><input type="file" id="fpic" accept="image/*" hidden>
 <label>Name<input id="pln" maxlength="30" autocomplete="off" autocapitalize="words"></label>
 <fieldset style="display:block"><legend style="float:none;padding:0;margin-bottom:4px">Date of birth</legend><div class="dob"><input id="dd" inputmode="numeric" maxlength="2" placeholder="Day" aria-label="Day of birth"><select id="dm" aria-label="Month of birth"></select><input id="dy" inputmode="numeric" maxlength="4" placeholder="Year" aria-label="Year of birth"></div></fieldset>
-<p class="soft">Only the name is needed to start. You can add the rest later. Players are kept on this phone only.</p><p class="warn" id="ple" role="alert"></p>
+<p class="soft">Only the name is needed to start. You can add the rest later. Players are kept <span class="wb">on the camera phone</span><span class="nb">on this phone</span> only.</p><p class="warn" id="ple" role="alert"></p>
 <div class="row"><button class="ball">Save player</button><button type="button" id="plx">Cancel</button></div></form></dialog>
 <dialog id="umd" aria-labelledby="umh"><h2 id="umh">Umpire voice</h2><label class="ck" style="margin:8px 0"><input type="checkbox" id="umo">Announce the score after every point</label><label>Voice<select id="umv"></select></label><p id="ume" class="soft" role="status" style="margin:8px 0 14px"></p><div class="row"><button id="umt">Play sample</button><button class="ball" id="umx">Done</button></div></dialog>
 <dialog id="wod" aria-labelledby="woh"><h2 id="woh">Walkover</h2><p id="wot" style="margin:8px 0 14px"></p><div style="display:grid;gap:10px"><button class="ball" id="wo0"></button><button class="ball" id="wo1"></button><button id="wox">Cancel</button></div></dialog>
@@ -213,7 +213,7 @@ function sayPoint(b,s){if(s.wo)return`${who(s.win)} ${verb('wins','win')}${s.wo=
   if(s.sets.length>b.sets.length){const x=s.sets.at(-1),w=[won(s,0),won(s,1)],i=w[0]>w[1]?0:1,set=n=>n===1?' set':' sets';return`Game and ${ORD[s.sets.length-1]} set, ${who(x.w)}. ${up(saySet(x,x.w))}. `+(w[0]===w[1]?up(wd(w[0]))+set(w[0])+' all':`${who(i)} ${verb('leads','lead')} ${wd(w[i])}${set(w[i])} to ${lv(w[1-i])}`)+(s.tb===10?'. Match tie-break':'')}
   if(s.g[0]+s.g[1]>b.g[0]+b.g[1])return`Game, ${who(s.g[0]>b.g[0]?0:1)}. ${sayGames(s)}`;return sayPoints(s)}
 const speak=(t,test,add)=>{if(t&&(ump.on||test))post({t:'say',text:t+'.',voice:ump.id,add:!!add})},correct=()=>speak('Correction. '+(M.s.win!==null?sayPoint(M.s,M.s):sayPoints(M.s)||sayGames(M.s)));
-function umpire(){$('umo').checked=ump.on;const none=voices&&!voices.length;$('umv').innerHTML=(voices||[]).map(v=>`<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('')||'<option value="">Phone’s own voice</option>';if(voices?.some(v=>v.id===ump.id))$('umv').value=ump.id;$('umt').disabled=!!none;$('ume').textContent=none?'No English voice found. Install Speech Services by Google from the Play Store, then open Centreline again.':'Only this phone speaks. Set how loud with its volume buttons.'}
+function umpire(){$('umo').checked=ump.on;const none=voices&&!voices.length;$('umv').innerHTML=(voices||[]).map(v=>`<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('')||'<option value="">Phone’s own voice</option>';if(voices?.some(v=>v.id===ump.id))$('umv').value=ump.id;$('umt').disabled=!!none;$('ume').textContent=none?document.body.classList.contains('web')?'No English voice found on this phone.':'No English voice found. Install Speech Services by Google from the Play Store, then open Centreline again.':'Only this phone speaks. Set how loud with its volume buttons.'+(document.body.classList.contains('web')?' If you hear nothing, turn off silent mode.':'')}
 const keepUmp=()=>{put('voice',ump);muted()};
 /* one tap on the match screen silences the umpire, and the next brings the voice back with the score */
 function muted(){const b=$('mute');b.hidden=$('match').hidden;b.textContent=ump.on?'Mute':'Unmute';b.className=ump.on?'':'off';b.setAttribute('aria-label',ump.on?'Mute the umpire voice':'Unmute the umpire voice')}
@@ -257,7 +257,7 @@ function allPic(){const L=byName().map(k=>[P[k].n,career(k)]).sort((a,b)=>b[1].w
   L.forEach(([n,q],i)=>{const y=332+i*92;if(i){x.fillStyle='#d3dfde';x.fillRect(70,y-46,940,2)}say(n,70,y,44,'#0e2b33','left',380);[q.m,q.w,pct(q.w,q.w+q.l),q.st[0],q.st[1]].forEach((v,j)=>say(String(v),X[j],y,42,'#0e2b33','right',100))});
   say(L.length<Object.keys(P).length?`Top ${L.length} of ${Object.keys(P).length} players`:L.some(([,q])=>q.dm)?'Singles and doubles':'Centreline tennis',540,H-45,32,'#ffffffcc','center',960,500);return c}
 let shot=null;const reply=t=>$('ime').textContent=t;
-function offer(c,name){const u=c.toDataURL('image/jpeg',.92);shot={name:name.replace(/[^\p{L}\p{M}\p{N} ._-]/gu,'')+'.jpg',data:u};$('imi').src=u;$('imi').alt=name;reply('');$('im').showModal()}
+function offer(c,name){const u=c.toDataURL('image/jpeg',.92);shot={name:name.replace(/[^\p{L}\p{M}\p{N} ._-]/gu,'')+'.jpg',data:u};$('imi').src=u;$('imi').alt=name;reply(document.body.classList.contains('web')?'Press and hold the image to save or share it.':'');$('im').showModal()}
 const offerMatch=d=>offer(picture(d),`${d.N.join(' v ').replaceAll('/',' and ')} ${d.s.win!==null?'result':d.old?'stopped early':'live score'}`);
 $('mkimg').onclick=$('mdl').onclick=()=>offerMatch(live());
 $('imshare').onclick=()=>post({t:'image',how:'share',...shot});$('imsave').onclick=()=>post({t:'image',how:'save',...shot});$('imx').onclick=()=>$('im').close();
