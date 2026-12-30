@@ -64,7 +64,7 @@ h1,h2,.num{font-family:Roboto,system-ui,sans-serif;font-weight:800;letter-spacin
 <label class="ck"><input type="checkbox" id="nad">No-ad scoring</label><p id="ne" role="alert" style="font-weight:600" hidden></p><button class="ball" id="begin">Start match</button></form><button class="line" id="toplayers">Players and career stats</button><button class="line" id="ump2">Umpire voice</button><button class="line" id="repair">Connect a different camera phone</button><button class="line" id="alone2">Score without a camera phone</button></section>
 <section id="match" hidden><p id="evl"></p><table id="bug" class="num" aria-label="Score"></table><div id="pads"></div><div id="how"></div><button id="chg" class="line" hidden>Change server</button>
 <div class="row"><button id="undo" class="line">Undo</button><button id="edit" class="line">Edit score</button><button id="sum" class="line">Stats</button></div>
-<button id="cov" class="line" hidden></button><div class="row"><button id="yt">Go live on YouTube</button><button id="join" class="line" hidden>Connect camera phone</button><button id="mdl" class="line">Download stats</button><button id="ump" class="line">Umpire voice</button></div><div class="row"><button id="reset" class="line">Reset match</button><button id="wo" class="line">Walkover</button><button id="end" class="line">New match</button></div></section>
+<div class="row"><button id="yt">Go live on YouTube</button><button id="join" class="line" hidden>Connect camera phone</button><button id="mdl" class="line">Download stats</button><button id="ump" class="line">Umpire voice</button></div><div class="row"><button id="reset" class="line">Reset match</button><button id="wo" class="line">Walkover</button><button id="end" class="line">New match</button></div></section>
 <section id="stats" hidden><div id="st"></div><button class="ball" id="mkimg">Download match stats</button><button class="line" id="toplayers2">Players and career stats</button></section>
 <section id="players" hidden><h1 id="plh">Players</h1><div id="pls"></div><div id="pro"></div><div class="row" id="plrow"><button class="ball" id="pladd">Add player</button><button class="line" id="pledit">Edit player</button><button class="line" id="pldel">Delete player</button></div><button class="line" id="pldl">Download all players’ stats</button></section>
 <dialog id="pl" aria-labelledby="plt"><form id="plf" novalidate><h2 id="plt">Add player</h2>
@@ -163,10 +163,9 @@ function keep(){if(!M.ids)return;if(!M.log.length&&!M.fix0&&M.wo==null){if(G[M.i
   const s=M.s,R=rows(),L=M.log,g={at:M.at,ev:M.ev,ids:M.ids,n:M.n,sets:s.sets.map(x=>[...x.g,x.w]),g:s.g,win:s.win,wo:s.wo,st:[0,1].map(i=>[...[0,1,3,4,5,6].map(k=>R[k][1][i]),L.filter(p=>p.bp&&p.srv!==i).length,R[2][1][i]]),ps:team(M.n)?own():undefined,pts:L.length,tag:L.filter(p=>p.how).length};G[M.id]=g;put('g:'+M.id,g)}
 /* the video shows these stats for 7 seconds when a game ends; the next point or an undo takes them away */
 const breakStats=()=>{const l=M.log.at(-1),q=l&&M.s.wo;return q||l?.end&&!l.fix?{id:M.id+':'+(q||M.log.length),t:M.s.win!==null?'Final stats':'Match stats',rows:rows().map(([n,v,t])=>[n,...(t||v).map(String),...v])}:null};
-let bare=false;try{bare=store.getItem('bare')==='1'}catch{}
-const plain=()=>{const s=M.s;return{go:true,open:bare,ev:evText(M.ev),brk:breakStats(),n:names(),srv:s.srv,sets:setsOf(s).map(x=>({g:x.g,w:x.w})),g:s.g,p:[0,1].map(i=>String(ptxt(s,i))),win:s.win,cap:s.win!==null?nm(s.win)+(team(M.n)?' win':' wins')+(s.wo==='wo'?' by walkover':s.wo?`, ${nm(1-s.win)} retired`:''):''}};
+const plain=()=>{const s=M.s;return{go:true,ev:evText(M.ev),brk:breakStats(),n:names(),srv:s.srv,sets:setsOf(s).map(x=>({g:x.g,w:x.w})),g:s.g,p:[0,1].map(i=>String(ptxt(s,i))),win:s.win,cap:s.win!==null?nm(s.win)+(team(M.n)?' win':' wins')+(s.wo==='wo'?' by walkover':s.wo?`, ${nm(1-s.win)} retired`:''):''}};
 function change(){if(M){count();keep();post({t:'view',view:plain()})}try{store.setItem('match',JSON.stringify(M&&{id:M.id,at:M.at,ids:M.ids,ev:M.ev,n:M.n,c:M.c,log:M.log,fix0:M.fix0,wo:M.wo,sv:M.sv,f1:M.f1,was:M.was}))}catch{}ui()}
-function status(){const c=cam||{},y=c.yt;let s,bad=false;$('cov').hidden=solo||!linked||!y||y==='off'||!bare&&!c.cover;$('cov').textContent=bare?'Blur when court not seen':'Show video anyway';
+function status(){const c=cam||{},y=c.yt;let s,bad=false;
   if(!role&&!full)s='Centreline';
   else if(full){s='This phone’s storage is full. Delete old matches or players.';bad=true}
   else if(solo&&!asking)s='Scoring on this phone only';
@@ -174,10 +173,9 @@ function status(){const c=cam||{},y=c.yt;let s,bad=false;$('cov').hidden=solo||!
   else if(!linked){s=M?'Camera phone out of reach. Keep scoring.':'Looking for the camera phone';bad=!!M}
   else if(c.error){s=c.error;bad=true}
   else if(c.picture===false){s='The camera phone is restarting its camera.';bad=true}
-  else if(c.cover){s='Video is blurred until the camera sees the net and court lines.';bad=true}
   else if(c.hot){s='The camera phone is very hot. Give it shade.';bad=true}
   else if(c.batt<20&&!c.chg){s=`Camera phone battery ${+c.batt}%. Plug it in.`;bad=true}
-  else s=(y==='live'?'Live on YouTube':y==='starting'?'Connecting to YouTube':y==='retry'?'YouTube dropped. Reconnecting':'Camera phone connected')+(Number.isFinite(c.batt)?`. Battery ${c.batt}%`:'');
+  else s=(y==='live'?'Sending video to YouTube':y==='starting'?'Connecting to YouTube':y==='retry'?'YouTube dropped. Reconnecting':'Camera phone connected')+(Number.isFinite(c.batt)?`. Battery ${c.batt}%`:'');
   if($('say').textContent!==s)$('say').textContent=s;$('top').className=bad?'bad':'';
   const on=want??(!!y&&y!=='off');if(Date.now()-sure>4000)$('yt').textContent=on?'Stop YouTube':'Go live on YouTube';$('yt').className=on?'on':''}
 /* match summary, from the points that were tagged */
@@ -264,10 +262,7 @@ $('imshare').onclick=()=>post({t:'image',how:'share',...shot});$('imsave').oncli
 $('undo').onclick=()=>{reserve=false;if(M.f1&&M.wo==null){M.f1=false;return change()}undo();correct()};
 function undo(){const l=M.log.at(-1);if(M.wo!=null){M.wo=null;return change()}if(!l&&!M.fix0&&M.was){Object.assign(M,M.was,{was:null});return change()}if(l?l.fix:M.fix0)l?delete l.fix:M.fix0=null;else M.f1=!!M.log.pop().f1;change()}
 /* a second tap within 4 seconds confirms */
-/* the camera phone blurs the video until it sees the court; this shows it anyway */
-function expose(on){bare=on;try{store.setItem('bare',on?'1':'0')}catch{}if(M)post({t:'view',view:plain()});status()}
-$('cov').onclick=()=>expose(!bare);
-let sure=0;$('yt').onclick=()=>{const on=$('yt').className==='on';if(on&&Date.now()-sure>4000){sure=Date.now();$('yt').textContent='Tap again to stop';setTimeout(status,4100);return}sure=0;want=!on;if(want)expose(false);post({t:'live',on:want});status();setTimeout(()=>{want=null;status()},9000)};
+let sure=0;$('yt').onclick=()=>{const on=$('yt').className==='on';if(on&&Date.now()-sure>4000){sure=Date.now();$('yt').textContent='Tap again to stop';setTimeout(status,4100);return}sure=0;want=!on;post({t:'live',on:want});status();setTimeout(()=>{want=null;status()},9000)};
 let sure4=0;$('reset').onclick=()=>{const b=$('reset');if(Date.now()-sure4>4000){sure4=Date.now();b.textContent='Tap again to reset';setTimeout(()=>b.textContent='Reset match',4000);return}sure4=0;b.textContent='Reset match';M.was={log:M.log,fix0:M.fix0,wo:M.wo,sv:M.sv};M.sv={};M.f1=reserve=false;M.wo=null;M.log=[];M.fix0=null;change()};
 $('wo').onclick=()=>{const on=M.log.length||M.fix0;$('woh').textContent=on?'Player can’t continue':'Walkover';$('wot').textContent=on?'Who wins? Play has started, so this is recorded as a retirement. The score and stats are kept.':'Who gets the walkover? It shows in the match list, but doesn’t count as a match played.';for(const i of[0,1])$('wo'+i).textContent=side(M.n,i)+(team(M.n)?' win':' wins');$('wod').showModal()};
 for(const i of[0,1])$('wo'+i).onclick=()=>{$('wod').close();M.f1=reserve=false;M.wo=i;change();speak(sayPoint(M.s,M.s))};$('wox').onclick=()=>$('wod').close();
