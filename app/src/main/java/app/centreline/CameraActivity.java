@@ -72,7 +72,6 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   private boolean running, paired, unlocked, picture;
   private String radioTrouble = "";
   private Map<String, Object> view = Json.of();
-  private static final int STATS = 7000;
   private Jingle jingle = new Jingle(new byte[0]);
   private boolean stats;
   private String shown = "";
@@ -315,7 +314,8 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     booth = new Booth(this, pass, prefs.getString("lastLive", ""));
     boolean recent = System.currentTimeMillis() - prefs.getLong("savedAt", 0) < RECENT;
     if (recent) try { view = Json.map(Json.parse(prefs.getString("view", "{}"))); } catch (RuntimeException e) { view = Json.of(); }
-    shown = Json.str(Json.map(view.get("brk")).get("id")); // an old break is not shown again after a restart
+    shown = Json.str(Json.map(view.get("brk")).get("id")); // after a restart, open stats come back without the music
+    stats = !shown.isEmpty();
 
     running = true;
     preview.getHolder().addCallback(new SurfaceHolder.Callback() {
@@ -469,24 +469,10 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     String id = Json.str(Json.map(v.get("brk")).get("id"));
     boolean fresh = !id.isEmpty() && !id.equals(shown);
     shown = id;
-    if (fresh) {
-      stats = true;
-      jingle.play();
-      ui.removeCallbacks(clear);
-      ui.postDelayed(clear, STATS);
-    } else if (id.isEmpty() && stats) { clear.run(); return; }
+    stats = !id.isEmpty(); // they stay until the scorer closes them
+    if (fresh) jingle.play(); else if (!stats) jingle.stop();
     paint();
   }
-
-  /** Takes the stats away after 7 seconds, or as soon as the next point is scored. */
-  private final Runnable clear = new Runnable() {
-    @Override public void run() {
-      ui.removeCallbacks(this);
-      stats = false;
-      jingle.stop();
-      paint();
-    }
-  };
 
   @Override public Map<String, Object> report() {
     BatteryManager b = getSystemService(BatteryManager.class);

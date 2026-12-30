@@ -15,7 +15,7 @@ final class Jingle extends CustomAudioEffect {
 
   synchronized void play() { at = 0; level = 0; on = true; }
 
-  /** Fades out, for when play starts again early. */
+  /** Fades out, for when the scorer closes the stats early. */
   synchronized void stop() { on = false; }
 
   @Override public synchronized byte[] process(byte[] pcm) {
