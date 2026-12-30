@@ -17,7 +17,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/** First screen: sign in with Google once, then choose what this phone does. */
+/** The front page: sign in with Google once. After that the app opens on its first page straight away. */
 public class MainActivity extends Activity {
   private Account account;
   private MediaPlayer music;
@@ -26,20 +26,15 @@ public class MainActivity extends Activity {
   @Override protected void onCreate(Bundle saved) {
     super.onCreate(saved);
     account = new Account(this);
+    Ui.night(this);
     show();
   }
 
   private void show() {
     quiet();
     if (account.needed()) { welcome(); return; }
-    LinearLayout l = Ui.column(this, 24);
-    l.setGravity(Gravity.START);
-    roles(l);
-    ScrollView s = new ScrollView(this);
-    s.setBackgroundColor(Ui.BAND);
-    s.setFitsSystemWindows(true);
-    s.addView(l);
-    setContentView(s);
+    startActivity(new Intent(this, ScorerActivity.class));
+    finish();
   }
 
   /** The front page looks and sounds like the end of the advert. */
@@ -140,26 +135,4 @@ public class MainActivity extends Activity {
   }
 
   @Override protected void onPause() { super.onPause(); quiet(); }
-
-  private void roles(LinearLayout l) {
-    l.addView(Ui.text(this, "What will this phone do?", 32, Color.WHITE, true), Ui.wide(this, 24));
-    l.addView(choice("Camera phone", "Films the court and streams to YouTube. Hang it behind the baseline.", CameraActivity.class), Ui.wide(this, 20));
-    l.addView(choice("Scoring phone", "Enters the score. Keep it in your hand.", ScorerActivity.class), Ui.wide(this, 14));
-    if (account.name().isEmpty()) return;
-    l.addView(Ui.text(this, "Signed in as " + account.name(), 16, 0xCCFFFFFF, false), Ui.wide(this, 32));
-    l.addView(Ui.button(this, "Sign out", 0x24FFFFFF, Color.WHITE, v -> account.signOut(this, this::show)), Ui.wide(this, 10));
-  }
-
-  private LinearLayout choice(String title, String about, Class<?> screen) {
-    LinearLayout b = Ui.column(this, 24);
-    b.setGravity(Gravity.START);
-    b.setBackground(Ui.box(this, Color.WHITE));
-    b.addView(Ui.text(this, title, 30, Ui.INK, true));
-    b.addView(Ui.text(this, about, 17, Ui.INK, false));
-    b.setContentDescription(title + ". " + about);
-    b.setFocusable(true);
-    b.setClickable(true);
-    b.setOnClickListener(v -> startActivity(new Intent(this, screen)));
-    return b;
-  }
 }

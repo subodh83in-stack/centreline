@@ -24,7 +24,7 @@ import android.webkit.WebViewClient;
 import java.util.Map;
 import java.util.function.Consumer;
 
-/** The scoring phone: one page with big buttons, linked straight to the camera phone. */
+/** The app's pages: choosing what this phone does, players, past matches and scoring. Only scoring uses the link to the camera phone. */
 public class ScorerActivity extends Activity implements Radio.Ear {
   private final Handler ui = new Handler(Looper.getMainLooper());
   private WebView web;
@@ -33,7 +33,8 @@ public class ScorerActivity extends Activity implements Radio.Ear {
   private Store store;
   private Umpire umpire;
   private java.util.List<Object> voices;
-  private boolean solo, opened;
+  private boolean solo, scoring;
+  private Account account;
   private ValueCallback<Uri[]> photo;
 
   @SuppressLint("SetJavaScriptEnabled")
@@ -43,11 +44,14 @@ public class ScorerActivity extends Activity implements Radio.Ear {
     SharedPreferences prefs = getSharedPreferences("centreline", MODE_PRIVATE);
     desk = new Desk(prefs.getString("pass", ""), this::tell, t -> prefs.edit().putString("pass", t).apply());
     radio = new Radio(this, false, this);
+    account = new Account(this);
+    scoring = saved != null && saved.getBoolean("scoring");
+    Ui.night(this);
     store = new Store(new java.io.File(getFilesDir(), "scores"));
     setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
     umpire = new Umpire(this, list -> { voices = list; tell(Json.of("t", "voices", "list", list)); });
     web = new WebView(this);
-    web.setBackgroundColor(Ui.BAND);
+    web.setBackgroundColor(Ui.NIGHT);
     web.setFitsSystemWindows(true);
     web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setDomStorageEnabled(true);
@@ -80,7 +84,10 @@ public class ScorerActivity extends Activity implements Radio.Ear {
         if (web == null) return;
         Map<String, Object> m = Json.map(Json.parse(text));
         switch (Json.str(m.get("t"))) {
-          case "hello": opened = true; solo = Boolean.TRUE.equals(m.get("solo")); tell(Json.of("t", "start", "paired", desk.ready(), "save", Build.VERSION.SDK_INT >= 29)); if (voices != null) tell(Json.of("t", "voices", "list", voices)); permit(); break;
+          case "hello": solo = Boolean.TRUE.equals(m.get("solo")); tell(Json.of("t", "start", "paired", desk.ready(), "name", account.name(), "scoring", scoring, "save", Build.VERSION.SDK_INT >= 29)); if (voices != null) tell(Json.of("t", "voices", "list", voices)); break;
+          case "role": scoring = true; permit(); break;
+          case "camera": rest(); startActivity(new Intent(ScorerActivity.this, CameraActivity.class)); break;
+          case "signout": rest(); account.signOut(ScorerActivity.this, () -> { startActivity(new Intent(ScorerActivity.this, MainActivity.class)); finish(); }); break;
           case "say": umpire.say(Json.str(m.get("text")), Json.str(m.get("voice")), Boolean.TRUE.equals(m.get("add"))); break;
           case "hush": umpire.hush(); break;
           case "solo": solo = Boolean.TRUE.equals(m.get("on")); if (solo) { ui.removeCallbacks(beat); radio.stop(); } else permit(); break;
@@ -95,8 +102,13 @@ public class ScorerActivity extends Activity implements Radio.Ear {
     }
   }
 
+  /** Leaves the link to the camera phone alone, before this phone becomes the camera itself. */
+  private void rest() { scoring = false; ui.removeCallbacks(beat); radio.stop(); }
+
+  @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); out.putBoolean("scoring", scoring); }
+
   private void permit() {
-    if (solo || !desk.ready()) return;
+    if (!scoring || solo || !desk.ready()) return;
     String[] need = Radio.missing(this);
     if (need.length == 0) go(); else requestPermissions(need, 1);
   }
@@ -175,7 +187,7 @@ public class ScorerActivity extends Activity implements Radio.Ear {
   /** Back from the phone's settings, perhaps with the missing permission. */
   @Override protected void onResume() {
     super.onResume();
-    if (opened && !solo && desk.ready() && Radio.missing(this).length == 0) { tell(Json.of("t", "trouble", "text", "")); go(); }
+    if (scoring && !solo && desk.ready() && Radio.missing(this).length == 0) { tell(Json.of("t", "trouble", "text", "")); go(); }
   }
 
   @Override public void onBackPressed() { tell(Json.of("t", "back")); }

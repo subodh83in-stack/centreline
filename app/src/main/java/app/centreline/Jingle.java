@@ -9,6 +9,7 @@ final class Jingle extends CustomAudioEffect {
   private int at;
   private boolean on;
   private float level;
+  private volatile boolean hush;
 
   /** music is 16-bit stereo at 44100 Hz, the same as the stream. */
   Jingle(byte[] music) { this.music = music; }
@@ -18,7 +19,11 @@ final class Jingle extends CustomAudioEffect {
   /** Fades out, for when play starts again early. */
   synchronized void stop() { on = false; }
 
+  /** No court sound while the video is blurred. The music still plays. */
+  void hush(boolean on) { hush = on; }
+
   @Override public synchronized byte[] process(byte[] pcm) {
+    if (hush) java.util.Arrays.fill(pcm, (byte) 0);
     if (!on && level <= 0) return pcm;
     for (int i = 0; i + 3 < pcm.length; i += 4) {
       if (at + 3 >= music.length) on = false;

@@ -70,6 +70,7 @@ final class Radio {
   void start() { if (on) return; on = true; look(); ui.postDelayed(check, 5000); }
 
   void stop() {
+    if (!on) return; // the camera phone's own link must survive when the scoring page closes
     on = false;
     ui.removeCallbacksAndMessages(null);
     nearby.stopAdvertising();
