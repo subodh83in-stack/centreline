@@ -2,7 +2,7 @@
 
 One phone films and streams to YouTube with the score at the bottom left. The other enters the score. The phones talk directly to each other, so there is no hotspot, account or server for the link.
 
-Both phones need Android 8 or newer with Google Play services. Only the camera phone needs mobile data.
+Both phones need Android 8 or newer with Google Play services. Only the camera phone needs mobile data. The scoring phone can also be an iPhone (see below).
 
 ## Google sign-in
 
@@ -19,6 +19,20 @@ Signing in only identifies the person on that phone. Players, matches and the Yo
 2. In YouTube Studio choose Create, Go live, Stream, and copy the stream key.
 3. Open Centreline on the camera phone, choose Camera phone and paste the key.
 4. Open Centreline on the scoring phone, choose Scoring phone and enter the 4-digit code from the camera phone.
+
+## Scoring with an iPhone
+
+The scoring page can run in a browser on an iPhone (iOS 15.4 or newer) or any other phone. Nothing is installed on it. The camera phone must still be an Android phone.
+
+1. On the camera phone, tap Score with an iPhone. It makes a small Wi-Fi of its own. That Wi-Fi has no internet, so it uses none of the mobile data.
+2. Point the iPhone's camera at the first code to join the Wi-Fi, then at the second to open the scoring page in Safari. If the iPhone says there is no internet, stay joined.
+3. On the iPhone, set Settings, Display & Brightness, Auto-Lock to Never for the match.
+
+The Wi-Fi's name and password change each time, so scan both codes again for the next match. Players and matches made on the iPhone are kept on the camera phone. If the iPhone goes out of range, keep scoring: the page catches up when it is back, but must not be closed meanwhile. The last phone to open the page is the one that scores.
+
+If a phone can't make this Wi-Fi, turn on its normal hotspot. The iPhone then uses the camera phone's mobile data while joined. Use an Android phone, on the same card, goes back to the direct link.
+
+The page is served by the camera phone (`Door.java`) only to phones on its own Wi-Fi, hotspot or joined Wi-Fi, never over the mobile network, and only at a secret address that the code carries.
 
 ## Tournament, category and round
 
