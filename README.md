@@ -57,7 +57,7 @@ The camera phone keeps its screen on while the camera screen is open. After a mi
 
 ## Stats between games
 
-When a game ends, the match stats appear in the middle of the video for 7 seconds with music. The score stays at the bottom left. The next point or an undo takes the stats away at once. The music goes only into the stream: the camera phone makes no sound on court. The court sound is turned down under it, not off. The last game of the match shows Final stats.
+When a game ends, the scoring phone asks "Show match stats?". No goes straight back to scoring. Yes opens the stats on the scoring phone and in the middle of the video. They stay on both until the scorer taps Close, and scoring then continues. The score stays at the bottom left. The music plays once for 7 seconds when the stats open, only in the stream: the camera phone makes no sound on court. The court sound is turned down under it, not off. After the last game the video shows Final stats. The Stats button on the match screen shows them to the scorer only.
 
 ## Scoring without a camera phone
 
