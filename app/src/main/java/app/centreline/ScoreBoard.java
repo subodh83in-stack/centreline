@@ -4,7 +4,6 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.Rect;
 import android.graphics.Typeface;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,21 +54,12 @@ final class ScoreBoard {
     c.drawText(s, x, y, t);
   }
 
-  /** Hides the whole video under a few soft patches of its own colours, with nothing of the real picture left to see. */
-  private static void cover(Canvas c, Bitmap blur, int w, int h, float u, Paint t, boolean say) {
-    c.drawColor(DARK);
-    if (blur != null) c.drawBitmap(blur, null, new Rect(0, 0, w, h), new Paint(Paint.FILTER_BITMAP_FLAG));
-    c.drawColor(0x590B2F3A);
-    if (say) text(c, t, "Waiting for the court", w / 2f, h * 0.46f, 44 * u, Color.WHITE, Paint.Align.CENTER, w * 0.8f);
-  }
-
-  static Bitmap draw(Map<String, Object> v, int w, int h, boolean stats, boolean covered, Bitmap blur) {
+  static Bitmap draw(Map<String, Object> v, int w, int h, boolean stats) {
     Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
     Canvas c = new Canvas(bmp);
     float u = h / 720f;
     Paint t = new Paint(Paint.ANTI_ALIAS_FLAG), r = new Paint(Paint.ANTI_ALIAS_FLAG);
     t.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-    if (covered) cover(c, blur, w, h, u, t, !stats);
     if (!Boolean.TRUE.equals(v.get("go"))) return bmp;
     if (stats) stats(c, v, w, u, t, r);
     boolean over = v.get("win") != null;

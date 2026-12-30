@@ -77,8 +77,6 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   private boolean stats;
   private String shown = "";
   private ImageView court;
-  private final Eye eye = new Eye(() -> ui.post(this::guard));
-  private boolean covered, seen;
   private boolean wanted, accepted;
   private volatile boolean sending;
   private int fails;
@@ -293,8 +291,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     court.setVisibility(asking() ? View.VISIBLE : View.GONE);
     line.setBackground(Ui.box(this, sending ? 0xE6C4171C : Ui.NAVY)); // red while live, like the Live tag
     code.setText(booth.pin());
-    String now = !picture ? "Starting the camera" : sending ? "Live on YouTube" : wanted ? "Connecting to YouTube" : "Camera phone";
-    if (picture) now += covered ? "\nVideo blurred until the court is in view" : seen ? "\nCourt found" : "\nCan’t see the net and court lines yet";
+    String now = !picture ? "Starting the camera" : sending ? "Sending video to YouTube" : wanted ? "Connecting to YouTube" : "Camera phone";
     if (paired) now += "\nScoring phone connected";
     else if (!radioTrouble.isEmpty()) now += "\n" + radioTrouble;
     else if (lock) now += "\nLooking for the scoring phone";
@@ -368,15 +365,12 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
 
   private void film() {
     if (stream.isOnPreview()) return;
-    boolean on = stream.isStreaming(); // then the score and the blur are already on the picture and must stay on it
-    eye.turned(this, turn());
+    boolean on = stream.isStreaming(); // then the score is already on the picture and must stay on it
     stream.startPreview(preview);
     if (!on) mount();
   }
 
-  @SuppressWarnings("deprecation") private int turn() { return getWindowManager().getDefaultDisplay().getRotation(); }
-
-  /** Puts the score and the blur on the picture. It is painted first, so no frame goes out without it. */
+  /** Puts the score on the picture. It is painted first, so no frame goes out without it. */
   private void mount() {
     overlay = new ImageFilterRender();
     paint();
@@ -386,18 +380,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     stream.getGlInterface().addFilter(overlay);
   }
 
-  private void paint() { if (overlay != null) overlay.setImage(ScoreBoard.draw(view, WIDTH, HEIGHT, stats, covered, eye.blur())); }
-
-  /** YouTube gets a blurred, silent picture until the net and court lines are in view, or the scoring phone says to show it anyway. */
-  private void guard() {
-    if (!running) return;
-    boolean cover = wanted && !eye.found() && !Boolean.TRUE.equals(view.get("open")), found = eye.found(), news = cover != covered || found != seen;
-    covered = cover;
-    seen = found;
-    jingle.hush(cover);
-    if (cover || news) paint();
-    if (news) { tellScorer(); refresh(); }
-  }
+  private void paint() { if (overlay != null) overlay.setImage(ScoreBoard.draw(view, WIDTH, HEIGHT, stats)); }
 
   @Override protected void onResume() { super.onResume(); if (running) Filming.start(this); if (running && stream.isOnPreview() && !camera.isRunning()) camera.restart(); }
 
@@ -414,10 +397,6 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   private final Runnable watch = new Runnable() {
     @Override public void run() {
       picture = camera.isRunning();
-      if (picture) eye.watch(camera);
-      eye.check(camera);
-      eye.turned(CameraActivity.this, turn());
-      guard(); // also blurs when the camera stops sending pictures
       if (!picture && (stream.isOnPreview() || stream.isStreaming())) try { camera.restart(); } catch (RuntimeException e) { /* another app has the camera, try again soon */ }
       if (wanted) prefs.edit().putLong("savedAt", System.currentTimeMillis()).apply();
       tellScorer();
@@ -486,7 +465,6 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
 
   @Override public void view(Map<String, Object> v) {
     view = v;
-    guard();
     prefs.edit().putString("view", Json.write(v)).putLong("savedAt", System.currentTimeMillis()).apply();
     String id = Json.str(Json.map(v.get("brk")).get("id"));
     boolean fresh = !id.isEmpty() && !id.equals(shown);
@@ -513,7 +491,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   @Override public Map<String, Object> report() {
     BatteryManager b = getSystemService(BatteryManager.class);
     boolean hot = Build.VERSION.SDK_INT >= 29 && getSystemService(PowerManager.class).getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_SEVERE;
-    return Json.of("picture", picture, "batt", b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), "chg", b.isCharging(), "hot", hot, "cover", covered,
+    return Json.of("picture", picture, "batt", b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), "chg", b.isCharging(), "hot", hot,
         "yt", !wanted ? "off" : sending ? "live" : accepted ? "retry" : "starting", "error", error);
   }
 
@@ -525,7 +503,6 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     if (booth != null) prefs.edit().putBoolean("wanted", on).putString("lastLive", booth.lastLive()).putLong("savedAt", System.currentTimeMillis()).apply();
     if (on != wanted) {
       wanted = on;
-      guard(); // before the first frame goes out
       sending = accepted = false;
       fails = 0;
       if (on) go(); else if (stream.isStreaming()) again(stream.stopStream());
