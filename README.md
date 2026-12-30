@@ -48,12 +48,8 @@ In career stats, a player's doubles aces, winners, faults and errors are their o
 
 1. Open Centreline on both phones. They connect by themselves.
 2. Plug the camera phone into a power bank, turn on Do Not Disturb and hang it sideways behind the baseline.
-3. On the scoring phone, choose the two players, tap Start match and Go live on YouTube. For each point, tap what happened under the player who did it: Ace, Winner, 1st fault, Double fault or Unforced error. An error gives the point to the other player. If a good shot forced the error, tap Winner for the player who hit it. Only the server can have an ace or double fault. Stats shows the summary at any time.
+3. On the scoring phone, choose the two players, tap Start match and Go live on YouTube. YouTube only shows the video when a stream is waiting for it: schedule one in YouTube Studio beforehand with this phone's stream key and Auto-start on, or keep its Live Control Room open. For each point, tap what happened under the player who did it: Ace, Winner, 1st fault, Double fault or Unforced error. An error gives the point to the other player. If a good shot forced the error, tap Winner for the player who hit it. Only the server can have an ace or double fault. Stats shows the summary at any time.
 4. At the end tap Stop YouTube. Hold the camera phone's screen for 2 seconds, then tap Turn off camera.
-
-## Blurred until the court is in view
-
-When you go live, YouTube gets a heavily blurred, silent picture until the camera phone sees the net and court lines from behind the baseline. The score stays visible. If the camera is knocked, moved or blocked, the picture blurs again within a few seconds. The camera phone shows "Court found" when it is aimed well, so check for that when you hang it up. If the lines are too faint, the scoring phone can choose "Show video anyway". The check runs on the phone and no pictures are kept.
 
 ## Staying awake
 
