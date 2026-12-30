@@ -37,6 +37,14 @@ In career stats, a player's doubles aces, winners, faults and errors are their o
 3. On the scoring phone, choose the two players, tap Start match and Go live on YouTube. For each point, tap what happened under the player who did it: Ace, Winner, 1st fault, Double fault or Unforced error. An error gives the point to the other player. If a good shot forced the error, tap Winner for the player who hit it. Only the server can have an ace or double fault. Stats shows the summary at any time.
 4. At the end tap Stop YouTube. Hold the camera phone's screen for 2 seconds, then tap Turn off camera.
 
+## Blurred until the court is in view
+
+When you go live, YouTube gets a heavily blurred, silent picture until the camera phone sees the net and court lines from behind the baseline. The score stays visible. If the camera is knocked, moved or blocked, the picture blurs again within a few seconds. The camera phone shows "Court found" when it is aimed well, so check for that when you hang it up. If the lines are too faint, the scoring phone can choose "Show video anyway". The check runs on the phone and no pictures are kept.
+
+## Staying awake
+
+The camera phone keeps its screen on while the camera screen is open. After a minute it goes almost black to save battery, but it is still awake and filming. If the power button is pressed or another app opens, a "Centreline is filming" notice keeps the camera and stream running. Turn off camera ends it. Keep the phone charging, and turn on Do Not Disturb so a call can't take the microphone.
+
 ## Stats between games
 
 When a game ends, the match stats appear in the middle of the video for 7 seconds with music. The score stays at the bottom left. The next point or an undo takes the stats away at once. The music goes only into the stream: the camera phone makes no sound on court. The court sound is turned down under it, not off. The last game of the match shows Final stats.
@@ -44,6 +52,10 @@ When a game ends, the match stats appear in the middle of the video for 7 second
 ## Scoring without a camera phone
 
 On the scoring phone, tap Score without a camera phone. Everything except YouTube works, with no second phone, Bluetooth or internet. Connect camera phone, on the new match page and the match screen, joins one later, even during a match.
+
+## The first page
+
+The top half chooses what this phone does: Camera phone or Scoring phone. The bottom half works without either: Player stats, Add or delete player, and Past matches. Tap a past match for its stats, picture and Delete match. During a match, the first page can be opened with Back and the phones stay linked.
 
 ## Players and career stats
 
