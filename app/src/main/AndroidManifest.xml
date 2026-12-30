@@ -16,6 +16,11 @@
   <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+  <!-- keeps filming if the screen goes off -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-feature android:name="android.hardware.camera" android:required="false" />
 
   <!-- the umpire's voice comes from the phone's speech app -->
@@ -37,6 +42,7 @@
     <activity android:name=".CameraActivity" android:exported="false" android:screenOrientation="sensorLandscape" android:launchMode="singleTask"
         android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|density" />
     <activity android:name=".ScorerActivity" android:exported="false" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|density" />
+    <service android:name=".Filming" android:exported="false" android:foregroundServiceType="camera|microphone" />
     <provider android:name=".Pictures" android:authorities="app.centreline.pictures" android:exported="false" android:grantUriPermissions="true" />
   </application>
 </manifest>
