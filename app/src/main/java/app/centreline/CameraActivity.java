@@ -3,6 +3,9 @@ package app.centreline;
 import android.Manifest;
 import android.app.Activity;
 import android.content.SharedPreferences;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.BatteryManager;
 import android.os.Build;
@@ -10,6 +13,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.provider.Settings;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -32,6 +36,9 @@ import com.pedro.library.generic.GenericStream;
 import com.pedro.library.util.BitrateAdapter;
 import java.io.DataInputStream;
 import java.io.IOException;
+import java.io.File;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -49,6 +56,15 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   private BitrateAdapter bitrate;
   private Booth booth;
   private Radio radio;
+  private Booth guest;
+  private Door door;
+  private Hotspot wifi;
+  private int port;
+  private boolean iphone;
+  private LinearLayout guestCard;
+  private ImageView joinQr, pageQr;
+  private TextView joinText, pageText;
+  private View settings;
   private SurfaceView preview;
   private LinearLayout card, keyCard;
   private EditText key;
@@ -119,7 +135,27 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     how.setGravity(Gravity.CENTER);
     card.addView(how, Ui.wide(this, 8));
     card.addView(Ui.button(this, "Change YouTube key", 0x2EFFFFFF, Color.WHITE, v -> { keyCard.setVisibility(View.VISIBLE); refresh(); }), Ui.wide(this, 10));
+    card.addView(Ui.button(this, "Score with an iPhone", 0x2EFFFFFF, Color.WHITE, v -> mode(true)), Ui.wide(this, 8));
     root.addView(card, place(Ui.dp(this, 290), Gravity.BOTTOM | Gravity.END, m));
+
+    guestCard = new LinearLayout(this);
+    guestCard.setBackground(Ui.box(this, Ui.NAVY));
+    guestCard.setPadding(m, m, m, m);
+    joinQr = new ImageView(this);
+    pageQr = new ImageView(this);
+    joinText = step("1. Join this Wi-Fi", joinQr);
+    pageText = step("2. Open the scoring page", pageQr);
+    LinearLayout side = Ui.column(this, 0);
+    TextView tip = Ui.text(this, "Point the iPhone’s camera at each code, one after the other. Tell it to stay joined if it says there is no internet.", 15, Color.WHITE, false);
+    side.addView(tip, Ui.wide(this, 0));
+    settings = Ui.button(this, "Hotspot settings", Ui.BALL, Ui.INK, v -> {
+      try { startActivity(new Intent("android.settings.TETHER_SETTINGS")); }
+      catch (ActivityNotFoundException | SecurityException e) { startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS)); }
+    });
+    side.addView(settings, Ui.wide(this, 10));
+    side.addView(Ui.button(this, "Use an Android phone", 0x2EFFFFFF, Color.WHITE, v -> mode(false)), Ui.wide(this, 10));
+    guestCard.addView(side, new LinearLayout.LayoutParams(Ui.dp(this, 190), -2));
+    root.addView(guestCard, place(-2, Gravity.BOTTOM | Gravity.END, m));
 
     keyCard = Ui.column(this, 18);
     keyCard.setBackground(Ui.box(this, Ui.NAVY));
@@ -144,7 +180,50 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     root.addView(dim, new FrameLayout.LayoutParams(-1, -1));
     setContentView(root);
     card.setVisibility(View.GONE);
+    guestCard.setVisibility(View.GONE);
     keyCard.setVisibility(View.GONE);
+  }
+
+  /** One of the two things an iPhone has to do: a title, a QR code and the same thing in words. */
+  private TextView step(String title, ImageView qr) {
+    LinearLayout l = Ui.column(this, 0);
+    l.addView(Ui.text(this, title, 17, Color.WHITE, true));
+    qr.setBackgroundColor(Color.WHITE);
+    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Ui.dp(this, 160), Ui.dp(this, 160));
+    p.topMargin = p.bottomMargin = Ui.dp(this, 6);
+    l.addView(qr, p);
+    TextView t = Ui.text(this, "", 14, Color.WHITE, false);
+    t.setGravity(Gravity.CENTER);
+    l.addView(t);
+    LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(Ui.dp(this, 200), -2);
+    q.rightMargin = Ui.dp(this, 14);
+    guestCard.addView(l, q);
+    return t;
+  }
+
+  private static void qr(ImageView at, String text) {
+    at.setVisibility(text == null ? View.GONE : View.VISIBLE);
+    if (text == null || text.equals(at.getTag())) return;
+    at.setTag(text);
+    boolean[][] q = Qr.of(text);
+    int edge = 4, size = q.length + 2 * edge, big = Math.max(1, 600 / size);
+    int[] dots = new int[size * big * size * big];
+    for (int y = 0; y < size * big; y++) for (int x = 0; x < size * big; x++) {
+      int a = x / big - edge, b = y / big - edge;
+      dots[y * size * big + x] = a >= 0 && b >= 0 && a < q.length && b < q.length && q[b][a] ? Color.BLACK : Color.WHITE;
+    }
+    at.setImageBitmap(Bitmap.createBitmap(dots, size * big, size * big, Bitmap.Config.ARGB_8888));
+  }
+
+  /** What the iPhone needs right now. It changes when the Wi-Fi starts, and when the address or the code changes. */
+  private void invite() {
+    String at = wifi.address(), name = wifi.name();
+    boolean own = !name.isEmpty();
+    qr(joinQr, own ? wifi.join() : null);
+    joinText.setText(own ? name + "\nPassword " + wifi.pass() : at != null ? "Join this phone’s hotspot, or the Wi-Fi it is on." : wifi.trouble().isEmpty() ? "Starting the Wi-Fi" : wifi.trouble() + "\nYou can turn on this phone’s hotspot instead.");
+    settings.setVisibility(own || wifi.trouble().isEmpty() ? View.GONE : View.VISIBLE);
+    qr(pageQr, at == null || port == 0 ? null : "http://" + at + ":" + port + "/" + prefs.getString("door", ""));
+    pageText.setText(port == 0 ? "The scoring page can’t start. Restart this phone." : at == null ? "Do step 1 first." : "Or open " + at + ":" + port + "\nand enter " + guest.pin());
   }
 
   private static FrameLayout.LayoutParams place(int width, int gravity, int margin) {
@@ -207,7 +286,9 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   private void refresh() {
     if (!running) return;
     boolean lock = locked();
-    card.setVisibility(lock || asking() ? View.GONE : View.VISIBLE);
+    card.setVisibility(lock || iphone || asking() ? View.GONE : View.VISIBLE);
+    guestCard.setVisibility(lock || !iphone || asking() ? View.GONE : View.VISIBLE);
+    if (iphone && !lock) invite();
     off.setVisibility(lock ? View.GONE : View.VISIBLE);
     court.setVisibility(asking() ? View.VISIBLE : View.GONE);
     line.setBackground(Ui.box(this, sending ? 0xE6C4171C : Ui.NAVY)); // red while live, like the Live tag
@@ -248,7 +329,11 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     if (preview.getHolder().getSurface().isValid()) film();
     if (youtubeKey().isEmpty()) keyCard.setVisibility(View.VISIBLE);
     radio = new Radio(this, true, this);
-    radio.start();
+    if (prefs.getString("door", "").isEmpty()) prefs.edit().putString("door", Booth.secret()).apply();
+    guest = new Booth(this, prefs.getString("door", ""), "");
+    door = new Door(prefs.getString("door", ""), visitor(), Hotspot::near);
+    wifi = new Hotspot(this, ui, this::refresh);
+    mode(prefs.getBoolean("iphone", false));
     bright();
     ui.postDelayed(watch, 1500);
     if (recent && prefs.getBoolean("wanted", false)) live(true); // the app was closed by accident during a match
@@ -311,7 +396,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     seen = found;
     jingle.hush(cover);
     if (cover || news) paint();
-    if (news) { booth.report(); refresh(); }
+    if (news) { tellScorer(); refresh(); }
   }
 
   @Override protected void onResume() { super.onResume(); if (running) Filming.start(this); if (running && stream.isOnPreview() && !camera.isRunning()) camera.restart(); }
@@ -321,7 +406,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     running = false;
     wanted = false;
     Filming.stop(this);
-    if (radio != null) radio.stop();
+    if (radio != null) { radio.stop(); door.stop(); wifi.stop(); }
     ui.removeCallbacksAndMessages(null);
     if (stream != null) { if (stream.isStreaming()) stream.stopStream(); stream.release(); }
   }
@@ -335,13 +420,59 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
       guard(); // also blurs when the camera stops sending pictures
       if (!picture && (stream.isOnPreview() || stream.isStreaming())) try { camera.restart(); } catch (RuntimeException e) { /* another app has the camera, try again soon */ }
       if (wanted) prefs.edit().putLong("savedAt", System.currentTimeMillis()).apply();
-      booth.report();
+      tellScorer();
       refresh();
       ui.postDelayed(this, 4000);
     }
   };
 
   /* ---------- the scoring phone ---------- */
+
+  /** Either an Android phone over the direct link, or an iPhone over Wi-Fi. Only one of them can score at a time. */
+  private void mode(boolean on) {
+    iphone = on;
+    prefs.edit().putBoolean("iphone", on).apply();
+    if (on) { radio.stop(); radioTrouble = ""; port = door.start(); wifi.start(); }
+    else { door.stop(); wifi.stop(); radio.start(); }
+    refresh();
+  }
+
+  private void tellScorer() { booth.report(); guest.report(); }
+
+  /** An iPhone's scoring page. Its players and past matches are kept on this phone, together with this phone's own. */
+  private Door.Host visitor() { return new Door.Host() {
+    private final Store shared = new Store(new File(getFilesDir(), "scores")), own = new Store(new File(getFilesDir(), "iphone"));
+
+    @Override public String page() {
+      Map<String, Object> all = own.load();
+      for (Map.Entry<String, Object> e : shared.load().entrySet()) if (e.getKey().contains(":")) all.put(e.getKey(), e.getValue());
+      String start = "<script>const CL=" + Json.write(Json.of("token", prefs.getString("door", ""), "data", all)).replace("<", "\\u003c") + "</script><script>" + asset("browser.js") + "</script>";
+      return asset("scorer.html").replaceFirst("<script>", java.util.regex.Matcher.quoteReplacement(start + "<script>"));
+    }
+
+    @Override public boolean keep(String key, String value) {
+      boolean both = key.contains(":");
+      if (both) ScorerActivity.stale = true;
+      return (both ? shared : own).keep(key, value);
+    }
+
+    @Override public boolean code(String typed) { boolean ok = guest.code(typed); ui.post(CameraActivity.this::refresh); return ok; }
+
+    @Override public void open(Consumer<String> say) { ui.post(() -> guest.open(say)); }
+
+    @Override public void hear(String text) { ui.post(() -> { if (running) { guest.hear(text); refresh(); } }); }
+
+    @Override public void closed() { ui.post(() -> guest.closed()); }
+  }; }
+
+  private String asset(String name) {
+    try (InputStream in = getAssets().open(name)) {
+      java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+      byte[] b = new byte[16384];
+      for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+      return new String(out.toByteArray(), StandardCharsets.UTF_8);
+    } catch (IOException e) { return ""; }
+  }
 
   @Override public void open(Consumer<String> say) { radioTrouble = ""; booth.open(say); }
 
@@ -410,11 +541,11 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     catch (RuntimeException e) { fail("The camera phone couldn’t start its video encoder. Close other apps and try again."); }
   }
 
-  private void fail(String why) { live(false); error = why; booth.report(); refresh(); }
+  private void fail(String why) { live(false); error = why; tellScorer(); refresh(); }
 
   @Override public void onConnectionStarted(String url) { }
 
-  @Override public void onConnectionSuccess() { ui.post(() -> { if (!wanted) return; sending = accepted = true; fails = 0; booth.report(); refresh(); }); }
+  @Override public void onConnectionSuccess() { ui.post(() -> { if (!wanted) return; sending = accepted = true; fails = 0; tellScorer(); refresh(); }); }
 
   @Override public void onConnectionFailed(String reason) {
     ui.post(() -> {
@@ -423,7 +554,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
       fails++;
       if (!accepted && fails > 4) { fail("YouTube didn’t accept the stream. Check the stream key, the mobile data, and that live streaming is turned on for the channel."); return; }
       if (!stream.getStreamClient().reTry(Math.min(fails, 5) * 3000L, reason, null)) { again(stream.stopStream()); ui.postDelayed(this::go, 5000); }
-      booth.report();
+      tellScorer();
       refresh();
     });
   }

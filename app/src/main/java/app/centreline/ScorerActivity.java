@@ -34,6 +34,8 @@ public class ScorerActivity extends Activity implements Radio.Ear {
   private Umpire umpire;
   private java.util.List<Object> voices;
   private boolean solo, scoring;
+  /** An iPhone added players or matches on this phone while it was filming, so the page has to read them again. */
+  static volatile boolean stale;
   private Account account;
   private ValueCallback<Uri[]> photo;
 
@@ -187,6 +189,7 @@ public class ScorerActivity extends Activity implements Radio.Ear {
   /** Back from the phone's settings, perhaps with the missing permission. */
   @Override protected void onResume() {
     super.onResume();
+    if (stale) { stale = false; web.reload(); }
     if (scoring && !solo && desk.ready() && Radio.missing(this).length == 0) { tell(Json.of("t", "trouble", "text", "")); go(); }
   }
 

@@ -33,6 +33,13 @@ final class Booth {
 
   synchronized String pin() { return pin; }
 
+  /** For a scoring phone in a browser, which types the code on a page of its own. */
+  synchronized boolean code(String typed) {
+    boolean ok = pin.equals(typed);
+    if (ok || ++wrong >= 5) { pin = newPin(); wrong = 0; }
+    return ok;
+  }
+
   synchronized String lastLive() { return lastLive; }
 
   synchronized void open(Consumer<String> line) { this.line = line; trusted = false; }
