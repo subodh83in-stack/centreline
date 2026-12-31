@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.os.BatteryManager;
 import android.os.Build;
@@ -16,6 +17,7 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.InputType;
+import android.util.Base64;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
@@ -40,6 +42,8 @@ import java.io.IOException;
 import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -79,6 +83,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   private ImageFilterRender dot;
   private long dotEnds;
   private int serve;
+  private final Map<String, Bitmap> photos = new LinkedHashMap<>();
   private String shown = "";
   private ImageView court;
   private boolean wanted, accepted;
@@ -433,7 +438,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
 
   @SuppressWarnings("deprecation") private int turn() { return getWindowManager().getDefaultDisplay().getRotation(); }
 
-  private void paint() { if (overlay != null) overlay.setImage(ScoreBoard.draw(view, WIDTH, HEIGHT, stats, serve)); }
+  private void paint() { if (overlay != null) overlay.setImage(ScoreBoard.draw(view, WIDTH, HEIGHT, stats, serve, photos)); }
 
   @Override protected void onResume() { super.onResume(); if (running) Filming.start(this); if (running && stream.isOnPreview() && !camera.isRunning()) camera.restart(); }
 
@@ -525,14 +530,28 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     shown = id;
     stats = !id.isEmpty(); // they stay until the scorer closes them
     if (fresh) jingle.play(); else if (!stats) jingle.stop();
+    if (!Boolean.TRUE.equals(v.get("pho"))) photos.clear();
     tracker.want(tracking());
     if (tracking()) dots();
     paint();
   }
 
+  /** Kept only while this screen is open, and only while the scorer shows photos. */
+  @Override public void photo(String key, String data) {
+    if (!Boolean.TRUE.equals(view.get("pho"))) return;
+    try {
+      byte[] jpeg = Base64.decode(data, Base64.DEFAULT);
+      Bitmap b = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length);
+      if (b == null) return;
+      if (photos.size() >= 8) photos.remove(photos.keySet().iterator().next());
+      photos.put(key, b);
+      if (stats) paint();
+    } catch (IllegalArgumentException e) { /* a damaged photo: the initials show instead */ }
+  }
+
   @Override public Map<String, Object> report() {
     BatteryManager b = getSystemService(BatteryManager.class);
-    return Json.of("picture", picture, "batt", b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), "chg", b.isCharging(), "hot", hot(), "ball", tracker.state(),
+    return Json.of("picture", picture, "batt", b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), "chg", b.isCharging(), "hot", hot(), "ball", tracker.state(), "has", new ArrayList<Object>(photos.keySet()),
         "yt", !wanted ? "off" : sending ? "live" : accepted ? "retry" : "starting", "error", error);
   }
 

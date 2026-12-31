@@ -96,6 +96,7 @@ public class ScorerActivity extends Activity implements Radio.Ear {
           case "image": image("share".equals(m.get("how")), Json.str(m.get("name")), Json.str(m.get("data"))); break;
           case "pin": solo = false; desk.pin(Json.str(m.get("pin"))); radio.drop(false); radio.again(); permit(); break;
           case "view": desk.view(Json.map(m.get("view"))); break;
+          case "pics": desk.pics(Json.list(m.get("list"))); break;
           case "live": desk.live(Boolean.TRUE.equals(m.get("on"))); break;
           case "send": send(Json.str(m.get("text"))); break;
           case "close": finish(); break;

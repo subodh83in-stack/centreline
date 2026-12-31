@@ -10,6 +10,8 @@ final class Booth {
   interface Host {
     void view(Map<String, Object> view);
     void live(boolean on);
+    /** A player's photo for the stats, as base64. */
+    void photo(String key, String data);
     void paired(boolean on);
     /** What the scoring phone should know: picture, battery, heat and YouTube. */
     Map<String, Object> report();
@@ -23,6 +25,8 @@ final class Booth {
   private String pin = newPin(), session = "", lastLive;
   private long version;
   private int wrong;
+  private String part = "";
+  private String[] parts = {};
 
   /** token is what an already paired scoring phone shows. lastLive is the last start or stop that was carried out. */
   Booth(Host host, String token, String lastLive) { this.host = host; this.token = token; this.lastLive = lastLive; }
@@ -42,7 +46,7 @@ final class Booth {
 
   synchronized String lastLive() { return lastLive; }
 
-  synchronized void open(Consumer<String> line) { this.line = line; trusted = false; }
+  synchronized void open(Consumer<String> line) { this.line = line; trusted = false; part = ""; }
 
   synchronized void closed() {
     line = null;
@@ -88,6 +92,21 @@ final class Booth {
       String id = Json.str(l.get("id"));
       if (!id.isEmpty() && !id.equals(lastLive)) { lastLive = id; host.live(Boolean.TRUE.equals(l.get("on"))); }
     }
+    if (m.get("pic") instanceof Map) piece(Json.map(m.get("pic")));
     send(host.report());
+  }
+
+  /** Photos come in pieces, because one message between the phones can't be longer than 32 kB. */
+  private void piece(Map<String, Object> p) {
+    String k = Json.str(p.get("k")), d = Json.str(p.get("d"));
+    int i = Json.num(p.get("i"), -1), n = Json.num(p.get("n"), 0);
+    if (k.isEmpty() || n < 1 || n > 20 || i < 0 || i >= n || d.length() > 400000) return;
+    if (!k.equals(part) || parts.length != n) { part = k; parts = new String[n]; }
+    parts[i] = d;
+    for (String s : parts) if (s == null) return;
+    String all = String.join("", parts);
+    part = "";
+    parts = new String[0];
+    host.photo(k, all);
   }
 }

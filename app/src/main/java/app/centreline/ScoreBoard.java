@@ -4,6 +4,9 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,11 +22,13 @@ final class ScoreBoard {
   }
 
   /** The match stats between games, in the middle of the picture. The score stays visible below. */
-  private static void stats(Canvas c, Map<String, Object> v, int w, float u, Paint t, Paint r) {
+  private static void stats(Canvas c, Map<String, Object> v, int w, float u, Paint t, Paint r, Map<String, Bitmap> photos) {
     Map<String, Object> b = Json.map(v.get("brk"));
     List<Object> rows = Json.list(b.get("rows")), names = Json.list(v.get("n"));
     if (rows.isEmpty() || names.size() != 2) return;
-    float width = 720 * u, x = (w - width) / 2, y = 30 * u, pad = 34 * u, in = width - 2 * pad, row = (rows.size() > 6 ? 54 : 62) * u, head = 116 * u;
+    List<Object> pics = Json.list(b.get("pics"));
+    float width = (pics.isEmpty() ? 720 : 688) * u, x = (w - width) / 2, y = 30 * u, pad = 34 * u, in = width - 2 * pad, row = (rows.size() > 6 ? 54 : 62) * u, head = 116 * u;
+    if (pics.size() == 2 || pics.size() == 4) for (int i = 0; i < pics.size(); i++) card(c, Json.map(pics.get(i)), i, pics.size() / 2, x, width, y, head + rows.size() * row + 14 * u, u, t, r, photos);
     r.setColor(0xF20B2F3A);
     c.drawRoundRect(x, y, x + width, y + head + rows.size() * row + 14 * u, 14 * u, 14 * u, r);
     text(c, t, Json.str(b.get("t")), x + width / 2, y + 42 * u, 26 * u, 0xCCFFFFFF, Paint.Align.CENTER, in);
@@ -43,6 +48,32 @@ final class ScoreBoard {
       r.setColor(all == 0 ? MID : CLAY);
       c.drawRect(mid + gap, bar, x + width - pad, bar + 9 * u, r);
     }
+  }
+
+  /** A player's photo beside the stats, or the initials: the first side on the left, the second on the right, partners one above the other. */
+  private static void card(Canvas c, Map<String, Object> p, int i, int each, float x, float width, float y, float height, float u, Paint t, Paint r, Map<String, Bitmap> photos) {
+    float gap = 8 * u, wide = 227 * u, tall = (height - (each - 1) * gap) / each, left = i % 2 == 0 ? x - gap - wide : x + width + gap, top = y + i / 2 * (tall + gap), strip = (each == 1 ? 62 : 46) * u, face = tall - strip - 9 * u;
+    c.save();
+    Path round = new Path();
+    round.addRoundRect(new RectF(left, top, left + wide, top + tall), 14 * u, 14 * u, Path.Direction.CW);
+    c.clipPath(round);
+    r.setColor(0xFFCFE0DD);
+    c.drawRect(left, top, left + wide, top + face, r);
+    Bitmap b = photos.get(Json.str(p.get("k")));
+    if (b != null) {
+      float z = Math.max(wide / b.getWidth(), face / b.getHeight()); // fills the card; what sticks out is cut off evenly
+      int w = Math.round(wide / z), h = Math.round(face / z), a = (b.getWidth() - w) / 2, d = (b.getHeight() - h) / 2;
+      c.drawBitmap(b, new Rect(a, d, a + w, d + h), new RectF(left, top, left + wide, top + face), new Paint(Paint.FILTER_BITMAP_FLAG));
+    } else {
+      float size = (each == 1 ? 84 : 64) * u;
+      text(c, t, Json.str(p.get("i")), left + wide / 2, top + face / 2 + size * .36f, size, 0xFF0F4F4B, Paint.Align.CENTER, wide * .8f);
+    }
+    r.setColor(DARK);
+    c.drawRect(left, top + face, left + wide, top + tall, r);
+    text(c, t, Json.str(p.get("n")), left + wide / 2, top + face + strip * .68f, (each == 1 ? 31 : 26) * u, Color.WHITE, Paint.Align.CENTER, wide - 20 * u);
+    r.setColor(i % 2 == 0 ? BALL : CLAY);
+    c.drawRect(left, top + tall - 9 * u, left + wide, top + tall, r);
+    c.restore();
   }
 
   private static void text(Canvas c, Paint t, String s, float x, float y, float size, int ink, Paint.Align align, float room) {
@@ -66,15 +97,15 @@ final class ScoreBoard {
   }
 
   /** serve is a speed in km/h for the top right corner, or 0. */
-  static Bitmap draw(Map<String, Object> v, int w, int h, boolean stats, int serve) {
+  static Bitmap draw(Map<String, Object> v, int w, int h, boolean stats, int serve, Map<String, Bitmap> photos) {
     Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
     Canvas c = new Canvas(bmp);
     float u = h / 720f;
     Paint t = new Paint(Paint.ANTI_ALIAS_FLAG), r = new Paint(Paint.ANTI_ALIAS_FLAG);
     t.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
     if (!Boolean.TRUE.equals(v.get("go"))) return bmp;
-    if (stats) stats(c, v, w, u, t, r);
-    if (serve > 0) {
+    if (stats) stats(c, v, w, u, t, r, photos);
+    if (serve > 0 && !(stats && !Json.list(Json.map(v.get("brk")).get("pics")).isEmpty())) {
       float right = w - 32 * u, top = 30 * u, wide = 212 * u, tall = 92 * u;
       r.setColor(0xF20B2F3A);
       c.drawRoundRect(right - wide, top, right, top + tall, 10 * u, 10 * u, r);
