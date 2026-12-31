@@ -84,6 +84,7 @@ self.Phone = {
     else if (m.t === 'say' && S) { if (!m.add) S.cancel(); const u = new SpeechSynthesisUtterance(m.text), v = voices.find(v => v.voiceURI === m.voice); u.lang = 'en-GB'; if (v) { u.voice = v; u.lang = v.lang } u.rate = .95; u.pitch = .88; S.speak(u) }
     else if (m.t === 'hush') S?.cancel();
     else if (m.t === 'view') { view = m.view; version++; push() }
+    else if (m.t === 'send') location.href = 'whatsapp://send?text=' + encodeURIComponent(m.text);
     else if (m.t === 'live') { live = {id: rnd(), on: m.on}; push() }
   }
 };
