@@ -55,9 +55,15 @@ In career stats, a player's doubles aces, winners, faults and errors are their o
 
 The camera phone keeps its screen on while the camera screen is open. After a minute it goes almost black to save battery, but it is still awake and filming. If the power button is pressed or another app opens, a "Centreline is filming" notice keeps the camera and stream running. Turn off camera ends it. Keep the phone charging, and turn on Do Not Disturb so a call can't take the microphone.
 
+## When a match ends
+
+The scoring phone asks Show final stats? If nobody answers, the stats go on the video after 10 seconds. They stay for 15 seconds, or until Next when Keep stats on was tapped. Then the thank-you screen shows the winner, the score and the players' photos, if photos are on, with the court still in view. It stays until Stop YouTube, New match or Back to the court. Undo takes all of it away. A walkover has no stats, so it goes straight to the thank-you screen. Both phones need build 9.
+
+"Coming soon to Google Play" is written in `ScoreBoard.java`. Change it once the app is listed.
+
 ## Player photos on the video
 
-Tap Show photos on video on the match screen, and the stats on the video get each player's photo beside them, or their initials when there is no photo. It is off until the scorer turns it on, and Hide photos on video takes them away. Everyone who can watch the stream can see these photos, so ask a parent before showing a junior's. The photos go from the scoring phone to the camera phone directly and are kept there only while its camera screen is open. Both phones need build 8 or newer.
+Tap Show photos on video on the match screen, and the stats on the video get each player's photo beside them, and the thank-you screen shows them too, or their initials when there is no photo. It is off until the scorer turns it on, and Hide photos on video takes them away. Everyone who can watch the stream can see these photos, so ask a parent before showing a junior's. The photos go from the scoring phone to the camera phone directly and are kept there only while its camera screen is open. Both phones need build 8 or newer.
 
 ## Progress
 
