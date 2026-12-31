@@ -13,6 +13,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.InputType;
 import android.view.Gravity;
@@ -74,6 +75,10 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   private Map<String, Object> view = Json.of();
   private Jingle jingle = new Jingle(new byte[0]);
   private boolean stats;
+  private final Tracker tracker = new Tracker((l, p) -> ui.post(() -> landed(l, p)));
+  private ImageFilterRender dot;
+  private long dotEnds;
+  private int serve;
   private String shown = "";
   private ImageView court;
   private boolean wanted, accepted;
@@ -316,6 +321,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     if (recent) try { view = Json.map(Json.parse(prefs.getString("view", "{}"))); } catch (RuntimeException e) { view = Json.of(); }
     shown = Json.str(Json.map(view.get("brk")).get("id")); // after a restart, open stats come back without the music
     stats = !shown.isEmpty();
+    tracker.want(tracking());
 
     running = true;
     preview.getHolder().addCallback(new SurfaceHolder.Callback() {
@@ -378,9 +384,56 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     overlay.setPosition(0f, 0f);
     stream.getGlInterface().clearFilters();
     stream.getGlInterface().addFilter(overlay);
+    dot = null;
+    if (tracking()) dots();
   }
 
-  private void paint() { if (overlay != null) overlay.setImage(ScoreBoard.draw(view, WIDTH, HEIGHT, stats)); }
+  private boolean tracking() { return Boolean.TRUE.equals(view.get("ball")); }
+
+  /** The landing mark has a layer of its own, so it can fade without drawing the score again. */
+  private void dots() {
+    if (dot != null || overlay == null) return;
+    dot = new ImageFilterRender();
+    dot.setAlpha(0f);
+    dot.setImage(ScoreBoard.dot());
+    dot.setScale(2f, 1f);
+    stream.getGlInterface().addFilter(dot);
+  }
+
+  private void landed(Ball.Landing l, Pitch p) {
+    if (!running || !tracking()) return;
+    double[] m = new double[2], a = new double[2], b = new double[2];
+    if (dot != null && !stats && p.project(l.x, l.y, 0, m) && p.project(l.x - .3, l.y, 0, a) && p.project(l.x + .3, l.y, 0, b)) {
+      double wide = Math.max(30, Math.abs(b[0] - a[0])), tall = 8; // as if painted on the court, but never too small to see
+      if (p.project(l.x, l.y - .3, 0, a) && p.project(l.x, l.y + .3, 0, b)) tall = Math.max(9, Math.abs(b[1] - a[1]));
+      dot.setScale((float) (wide / 12.8), (float) (tall / 7.2));
+      dot.setPosition((float) ((m[0] - wide / 2) / 12.8), (float) ((m[1] - tall / 2) / 7.2));
+      dotEnds = SystemClock.elapsedRealtime() + 800; // seen about 0.2 s after the ball lands, gone 1 s after
+      ui.removeCallbacks(fade);
+      fade.run();
+    }
+    if (l.serve) {
+      serve = (int) Math.round(l.speed);
+      paint();
+      ui.removeCallbacks(quiet);
+      ui.postDelayed(quiet, 4000);
+    }
+  }
+
+  private final Runnable quiet = () -> { serve = 0; paint(); };
+  private final Runnable fade = new Runnable() {
+    @Override public void run() {
+      long left = dotEnds - SystemClock.elapsedRealtime();
+      if (dot != null) dot.setAlpha(Math.max(0f, Math.min(1f, left / 700f)));
+      if (left > 0) ui.postDelayed(this, 33);
+    }
+  };
+
+  private boolean hot() { return Build.VERSION.SDK_INT >= 29 && getSystemService(PowerManager.class).getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_SEVERE; }
+
+  @SuppressWarnings("deprecation") private int turn() { return getWindowManager().getDefaultDisplay().getRotation(); }
+
+  private void paint() { if (overlay != null) overlay.setImage(ScoreBoard.draw(view, WIDTH, HEIGHT, stats, serve)); }
 
   @Override protected void onResume() { super.onResume(); if (running) Filming.start(this); if (running && stream.isOnPreview() && !camera.isRunning()) camera.restart(); }
 
@@ -398,6 +451,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     @Override public void run() {
       picture = camera.isRunning();
       if (!picture && (stream.isOnPreview() || stream.isStreaming())) try { camera.restart(); } catch (RuntimeException e) { /* another app has the camera, try again soon */ }
+      tracker.check(camera, CameraActivity.this, turn(), hot());
       if (wanted) prefs.edit().putLong("savedAt", System.currentTimeMillis()).apply();
       tellScorer();
       refresh();
@@ -471,13 +525,14 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     shown = id;
     stats = !id.isEmpty(); // they stay until the scorer closes them
     if (fresh) jingle.play(); else if (!stats) jingle.stop();
+    tracker.want(tracking());
+    if (tracking()) dots();
     paint();
   }
 
   @Override public Map<String, Object> report() {
     BatteryManager b = getSystemService(BatteryManager.class);
-    boolean hot = Build.VERSION.SDK_INT >= 29 && getSystemService(PowerManager.class).getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_SEVERE;
-    return Json.of("picture", picture, "batt", b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), "chg", b.isCharging(), "hot", hot,
+    return Json.of("picture", picture, "batt", b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), "chg", b.isCharging(), "hot", hot(), "ball", tracker.state(),
         "yt", !wanted ? "off" : sending ? "live" : accepted ? "retry" : "starting", "error", error);
   }
 

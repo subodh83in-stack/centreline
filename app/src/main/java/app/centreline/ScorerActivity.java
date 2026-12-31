@@ -97,11 +97,18 @@ public class ScorerActivity extends Activity implements Radio.Ear {
           case "pin": solo = false; desk.pin(Json.str(m.get("pin"))); radio.drop(false); radio.again(); permit(); break;
           case "view": desk.view(Json.map(m.get("view"))); break;
           case "live": desk.live(Boolean.TRUE.equals(m.get("on"))); break;
+          case "send": send(Json.str(m.get("text"))); break;
           case "close": finish(); break;
           default:
         }
       });
     }
+  }
+
+  /** Opens WhatsApp with the message ready to send, or the phone's own share list without it. */
+  private void send(String text) {
+    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp://send?text=" + Uri.encode(text)))); }
+    catch (ActivityNotFoundException e) { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Share live link")); }
   }
 
   /** Leaves the link to the camera phone alone, before this phone becomes the camera itself. */

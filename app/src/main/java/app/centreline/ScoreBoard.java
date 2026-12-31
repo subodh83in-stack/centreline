@@ -54,7 +54,19 @@ final class ScoreBoard {
     c.drawText(s, x, y, t);
   }
 
-  static Bitmap draw(Map<String, Object> v, int w, int h, boolean stats) {
+  /** The green mark where a ball landed: bright in the middle, soft at the edge. */
+  static Bitmap dot() {
+    Bitmap b = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888);
+    Canvas c = new Canvas(b);
+    Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    for (int i = 0; i < 6; i++) { p.setColor(0x2239FF14); c.drawCircle(64, 64, 62 - i * 4, p); }
+    p.setColor(0xFF39FF14);
+    c.drawCircle(64, 64, 38, p);
+    return b;
+  }
+
+  /** serve is a speed in km/h for the top right corner, or 0. */
+  static Bitmap draw(Map<String, Object> v, int w, int h, boolean stats, int serve) {
     Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
     Canvas c = new Canvas(bmp);
     float u = h / 720f;
@@ -62,6 +74,14 @@ final class ScoreBoard {
     t.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
     if (!Boolean.TRUE.equals(v.get("go"))) return bmp;
     if (stats) stats(c, v, w, u, t, r);
+    if (serve > 0) {
+      float right = w - 32 * u, top = 30 * u, wide = 212 * u, tall = 92 * u;
+      r.setColor(0xF20B2F3A);
+      c.drawRoundRect(right - wide, top, right, top + tall, 10 * u, 10 * u, r);
+      text(c, t, "Serve", right - wide + 18 * u, top + 30 * u, 22 * u, Color.WHITE, Paint.Align.LEFT, wide);
+      text(c, t, String.valueOf(serve), right - wide + 18 * u, top + 78 * u, 50 * u, BALL, Paint.Align.LEFT, wide / 2);
+      text(c, t, "km/h", right - 18 * u, top + 78 * u, 26 * u, Color.WHITE, Paint.Align.RIGHT, wide / 2);
+    }
     boolean over = v.get("win") != null;
     {
       List<Object> names = Json.list(v.get("n")), g = Json.list(v.get("g")), p = Json.list(v.get("p"));
