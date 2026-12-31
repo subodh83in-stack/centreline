@@ -408,7 +408,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   private void landed(Ball.Landing l, Pitch p) {
     if (!running || !tracking()) return;
     double[] m = new double[2], a = new double[2], b = new double[2];
-    if (dot != null && !stats && p.project(l.x, l.y, 0, m) && p.project(l.x - .3, l.y, 0, a) && p.project(l.x + .3, l.y, 0, b)) {
+    if (dot != null && !stats && !view.containsKey("end") && p.project(l.x, l.y, 0, m) && p.project(l.x - .3, l.y, 0, a) && p.project(l.x + .3, l.y, 0, b)) {
       double wide = Math.max(30, Math.abs(b[0] - a[0])), tall = 8; // as if painted on the court, but never too small to see
       if (p.project(l.x, l.y - .3, 0, a) && p.project(l.x, l.y + .3, 0, b)) tall = Math.max(9, Math.abs(b[1] - a[1]));
       dot.setScale((float) (wide / 12.8), (float) (tall / 7.2));

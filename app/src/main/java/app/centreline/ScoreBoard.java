@@ -50,6 +50,103 @@ final class ScoreBoard {
     }
   }
 
+  /** One photo filling a box, or the player's initials. */
+  private static void face(Canvas c, Map<String, Object> p, float left, float top, float wide, float tall, Paint t, Paint r, Map<String, Bitmap> photos) {
+    r.setColor(0xFFCFE0DD);
+    c.drawRect(left, top, left + wide, top + tall, r);
+    Bitmap b = photos.get(Json.str(p.get("k")));
+    if (b != null) {
+      float z = Math.max(wide / b.getWidth(), tall / b.getHeight()); // what sticks out is cut off, more from the bottom than from the head
+      int w = Math.min(b.getWidth(), Math.round(wide / z)), h = Math.min(b.getHeight(), Math.round(tall / z)), a = (b.getWidth() - w) / 2, d = (b.getHeight() - h) / 5;
+      c.drawBitmap(b, new Rect(a, d, a + w, d + h), new RectF(left, top, left + wide, top + tall), new Paint(Paint.FILTER_BITMAP_FLAG));
+    } else {
+      float size = Math.min(wide, tall) * .37f;
+      text(c, t, Json.str(p.get("i")), left + wide / 2, top + tall / 2 + size * .36f, size, 0xFF0F4F4B, Paint.Align.CENTER, wide * .8f);
+    }
+  }
+
+  /** One side of the thank-you screen, standing on the strip at floor: one player, or two partners side by side. Returns its right edge. */
+  private static float side(Canvas c, List<Object> pics, int who, String label, boolean big, float x, float floor, float u, Paint t, Paint r, Map<String, Bitmap> photos) {
+    int each = pics.size() / 2;
+    boolean two = each == 2;
+    float wide = (big ? two ? 213 : 287 : two ? 147 : 180) * u, tall = (big ? two ? 247 : 313 : two ? 157 : 180) * u, gap = 4 * u, edge = big ? 5 * u : 0;
+    float name = (big ? two ? 27 : 36 : two ? 20 : 25) * u, sub = (big ? 25 : 19) * u, all = wide * each + gap * (each - 1);
+    float foot = name * 1.45f + (label.isEmpty() ? 6 * u : sub * 1.45f), top = floor - foot - tall, left = x + edge;
+    if (big) { r.setColor(BALL); c.drawRoundRect(x, top - edge, left + all + edge, floor + 30 * u, 15 * u, 15 * u, r); }
+    c.save();
+    Path round = new Path();
+    round.addRoundRect(new RectF(left, top, left + all, floor + 30 * u), 12 * u, 12 * u, Path.Direction.CW);
+    c.clipPath(round);
+    r.setColor(DARK);
+    c.drawRect(left, top, left + all, floor, r);
+    for (int i = 0; i < each; i++) {
+      Map<String, Object> p = Json.map(pics.get(who + 2 * i));
+      float a = left + i * (wide + gap);
+      face(c, p, a, top, wide, tall, t, r, photos);
+      text(c, t, Json.str(p.get("n")), a + wide / 2, top + tall + name * 1.15f, name, Color.WHITE, Paint.Align.CENTER, wide - 12 * u);
+    }
+    if (!label.isEmpty()) text(c, t, label, left + all / 2, top + tall + name * 1.4f + sub, sub, big ? BALL : 0xC8FFFFFF, Paint.Align.CENTER, all);
+    c.restore();
+    return left + all + edge;
+  }
+
+  /** After the match: who won, the score and a thank you along the bottom, the players above it, and the court still in view. */
+  private static void end(Canvas c, Map<String, Object> v, int w, int h, float u, Paint t, Paint r, Map<String, Bitmap> photos) {
+    Map<String, Object> e = Json.map(v.get("end"));
+    List<Object> pics = Json.list(e.get("pics"));
+    int won = Json.num(e.get("w"), 0) == 1 ? 1 : 0;
+    float floor = h - 167 * u;
+    if (pics.size() == 2 || pics.size() == 4) {
+      boolean two = pics.size() == 4, last = Boolean.TRUE.equals(e.get("last"));
+      float x = side(c, pics, won, two ? "Winners" : "Winner", true, 60 * u, floor, u, t, r, photos);
+      side(c, pics, 1 - won, !last ? "" : two ? "Runners-up" : "Runner-up", false, x + 14 * u, floor, u, t, r, photos);
+    }
+    r.setColor(DARK);
+    c.drawRect(0, floor, w, h, r);
+    r.setColor(BALL);
+    c.drawRect(0, floor, w, floor + 5 * u, r);
+    // the thank you
+    float mid = floor + 86 * u, bw = 496 * u, bx = w - 32 * u - bw, icon = 80 * u, ix = bx + 16 * u, iy = mid - icon / 2, tx = ix + icon + 18 * u, room = bx + bw - 20 * u - tx;
+    c.drawRoundRect(bx, mid - 56 * u, bx + bw, mid + 56 * u, 14 * u, 14 * u, r);
+    logo(c, ix, iy, icon, r);
+    text(c, t, "Thank you for watching", tx, mid - 4 * u, 34 * u, 0xFF17230A, Paint.Align.LEFT, room);
+    text(c, t, "Centreline, coming soon to Google Play", tx, mid + 28 * u, 22 * u, 0xFF17230A, Paint.Align.LEFT, room);
+    // the result, on one line when it fits
+    String title = Json.str(e.get("t")), score = Json.str(e.get("sc")), event = Json.str(v.get("ev"));
+    float x = 60 * u, space = bx - 26 * u - x;
+    t.setTextSize(58 * u);
+    float a = t.measureText(title), b = t.measureText(score);
+    if (a + b + 18 * u <= space) {
+      float y = mid + (event.isEmpty() ? 20 : 4) * u;
+      text(c, t, title, x, y, 58 * u, Color.WHITE, Paint.Align.LEFT, space);
+      text(c, t, score, x + a + 18 * u, y, 58 * u, BALL, Paint.Align.LEFT, space);
+      if (!event.isEmpty()) text(c, t, event, x, mid + 42 * u, 26 * u, 0xD0FFFFFF, Paint.Align.LEFT, space);
+    } else {
+      float y = mid - (event.isEmpty() ? 4 : 18) * u;
+      text(c, t, title, x, y, 48 * u, Color.WHITE, Paint.Align.LEFT, space);
+      text(c, t, score, x, y + 44 * u, 40 * u, BALL, Paint.Align.LEFT, space);
+      if (!event.isEmpty()) text(c, t, event, x, y + 76 * u, 22 * u, 0xD0FFFFFF, Paint.Align.LEFT, space);
+    }
+  }
+
+  /** The app's icon: a court seen from above and a ball. */
+  private static void logo(Canvas c, float x, float y, float s, Paint r) {
+    r.setColor(0xFF1D766F);
+    c.drawRoundRect(x, y, x + s, y + s, s * .22f, s * .22f, r);
+    float l = x + s * .24f, e = x + s * .76f, a = y + s * .13f, b = y + s * .87f, k = s * .03f, mid = y + s * .5f, m = x + s * .5f;
+    r.setColor(Color.WHITE);
+    c.drawRect(l - k, a - k, e + k, b + k, r);
+    r.setColor(0xFF2D6AB5);
+    c.drawRect(l, a, e, b, r);
+    r.setColor(Color.WHITE);
+    c.drawRect(l, y + s * .3f, e, y + s * .3f + k, r);
+    c.drawRect(l, y + s * .7f - k, e, y + s * .7f, r);
+    c.drawRect(m - k / 2, y + s * .3f, m + k / 2, y + s * .7f, r);
+    c.drawRect(x + s * .18f, mid - k / 2, x + s * .82f, mid + k / 2, r);
+    r.setColor(BALL);
+    c.drawCircle(x + s * .64f, y + s * .635f, s * .095f, r);
+  }
+
   /** A player's photo beside the stats, or the initials: the first side on the left, the second on the right, partners one above the other. */
   private static void card(Canvas c, Map<String, Object> p, int i, int each, float x, float width, float y, float height, float u, Paint t, Paint r, Map<String, Bitmap> photos) {
     float gap = 8 * u, wide = 227 * u, tall = (height - (each - 1) * gap) / each, left = i % 2 == 0 ? x - gap - wide : x + width + gap, top = y + i / 2 * (tall + gap), strip = (each == 1 ? 62 : 46) * u, face = tall - strip - 9 * u;
@@ -57,17 +154,7 @@ final class ScoreBoard {
     Path round = new Path();
     round.addRoundRect(new RectF(left, top, left + wide, top + tall), 14 * u, 14 * u, Path.Direction.CW);
     c.clipPath(round);
-    r.setColor(0xFFCFE0DD);
-    c.drawRect(left, top, left + wide, top + face, r);
-    Bitmap b = photos.get(Json.str(p.get("k")));
-    if (b != null) {
-      float z = Math.max(wide / b.getWidth(), face / b.getHeight()); // fills the card; what sticks out is cut off evenly
-      int w = Math.round(wide / z), h = Math.round(face / z), a = (b.getWidth() - w) / 2, d = (b.getHeight() - h) / 2;
-      c.drawBitmap(b, new Rect(a, d, a + w, d + h), new RectF(left, top, left + wide, top + face), new Paint(Paint.FILTER_BITMAP_FLAG));
-    } else {
-      float size = (each == 1 ? 84 : 64) * u;
-      text(c, t, Json.str(p.get("i")), left + wide / 2, top + face / 2 + size * .36f, size, 0xFF0F4F4B, Paint.Align.CENTER, wide * .8f);
-    }
+    face(c, p, left, top, wide, face, t, r, photos);
     r.setColor(DARK);
     c.drawRect(left, top + face, left + wide, top + tall, r);
     text(c, t, Json.str(p.get("n")), left + wide / 2, top + face + strip * .68f, (each == 1 ? 31 : 26) * u, Color.WHITE, Paint.Align.CENTER, wide - 20 * u);
@@ -104,6 +191,7 @@ final class ScoreBoard {
     Paint t = new Paint(Paint.ANTI_ALIAS_FLAG), r = new Paint(Paint.ANTI_ALIAS_FLAG);
     t.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
     if (!Boolean.TRUE.equals(v.get("go"))) return bmp;
+    if (v.containsKey("end")) { end(c, v, w, h, u, t, r, photos); return bmp; }
     if (stats) stats(c, v, w, u, t, r, photos);
     if (serve > 0 && !(stats && !Json.list(Json.map(v.get("brk")).get("pics")).isEmpty())) {
       float right = w - 32 * u, top = 30 * u, wide = 212 * u, tall = 92 * u;
