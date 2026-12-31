@@ -55,6 +55,18 @@ In career stats, a player's doubles aces, winners, faults and errors are their o
 
 The camera phone keeps its screen on while the camera screen is open. After a minute it goes almost black to save battery, but it is still awake and filming. If the power button is pressed or another app opens, a "Centreline is filming" notice keeps the camera and stream running. Turn off camera ends it. Keep the phone charging, and turn on Do Not Disturb so a call can't take the microphone.
 
+## Serve speed and landing dot (trial)
+
+On the scoring phone, tap Turn on serve speed on the match screen. The camera phone finds the court lines by itself, then follows the ball: a green mark shows where it lands and fades within a second, and a serve's speed shows at the top right for 4 seconds. Turning it on the first time restarts the camera for a moment, so do it before going live.
+
+It needs a camera that does not move, behind the middle of the baseline, that sees the baseline and the net. Higher is better: 4 metres is much better than 2. Some shots are missed. Speeds can be about 10% off, and landing marks at the far end by half a metre, so they are not for line calls. It pauses when the phone is hot and stops when the phone is too slow. No pictures are kept or sent.
+
+How it works: `Pitch.java` works out the camera's place from the white lines, `Ball.java` follows small moving spots and only believes the ones whose whole flight fits gravity and air drag, and `Tracker.java` hands them the pictures.
+
+## Sharing the live link
+
+While the camera phone is sending video, tap Share live link on the scoring phone. Enter the YouTube channel's name once, or paste the link of one stream. WhatsApp opens with the players' names and the link ready to send. The channel name only works for Public streams.
+
 ## Stats between games
 
 When a game ends, the scoring phone asks "Show match stats?". No goes straight back to scoring. Yes opens the stats on the scoring phone and in the middle of the video. They stay on both until the scorer taps Close, and scoring then continues. The score stays at the bottom left. The music plays once for 7 seconds when the stats open, only in the stream: the camera phone makes no sound on court. The court sound is turned down under it, not off. After the last game the video shows Final stats. The Stats button on the match screen shows them to the scorer only.
