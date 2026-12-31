@@ -25,7 +25,7 @@ const tell = m => setTimeout(() => self.phone(m)), rnd = () => Array.from(crypto
 
 /* the link, the same conversation as Desk.java */
 const session = rnd();
-let line = null, id = '', trusted = false, solo = false, taken = false, heard = 0, view = null, version = 0, acked = 0, live = null, busy = false, more = false, retry = 0;
+let line = null, id = '', trusted = false, solo = false, taken = false, heard = 0, view = null, version = 0, acked = 0, live = null, pics = [], has = null, tries = 0, tried = 0, busy = false, more = false, retry = 0;
 function open() {
   if (line || solo || taken || document.hidden) return;
   id = rnd(); heard = Date.now(); trusted = false;
@@ -42,10 +42,11 @@ function lost() {
 }
 function hear(m) {
   if (m.taken) { taken = true; lost(); return tell({t: 'trouble', text: 'Another phone is scoring now. Reload this page to score here.'}) }
-  if (m.token) { trusted = true; acked = 0; tell({t: 'trouble', text: ''}); tell({t: 'link', on: true}); save(); return push() }
+  if (m.token) { trusted = true; acked = 0; has = null; tries = tried = 0; tell({t: 'trouble', text: ''}); tell({t: 'link', on: true}); save(); return push() }
   if (!trusted) return;
   if (m.s === session) acked = Math.max(acked, m.ack);
   if (live && live.id === m.live) live = null;
+  if (Array.isArray(m.has)) has = m.has;
   tell({...m, t: 'camera', sent: acked >= version});
 }
 async function push() {
@@ -58,6 +59,11 @@ async function push() {
   const s = await send('/say?' + n, JSON.stringify(m));
   busy = false;
   if (n === id && s !== 204) lost();
+  else if (n === id && has && tries < 4 && Date.now() - tried > 8000) {
+    /* players' photos the camera phone doesn't have yet, after the score */
+    const need = pics.filter(p => !has.includes(p.k));
+    if (need.length) { tries++; tried = Date.now(); for (const p of need) await send('/say?' + n, JSON.stringify({s: session, pic: {k: p.k, i: 0, n: 1, d: p.d}})) }
+  }
   if (more) { more = false; push() }
 }
 setInterval(() => { if (line && Date.now() - heard > 13000) lost(); else { open(); push() } if (Object.keys(wait).length) save() }, 3000);
@@ -84,6 +90,7 @@ self.Phone = {
     else if (m.t === 'say' && S) { if (!m.add) S.cancel(); const u = new SpeechSynthesisUtterance(m.text), v = voices.find(v => v.voiceURI === m.voice); u.lang = 'en-GB'; if (v) { u.voice = v; u.lang = v.lang } u.rate = .95; u.pitch = .88; S.speak(u) }
     else if (m.t === 'hush') S?.cancel();
     else if (m.t === 'view') { view = m.view; version++; push() }
+    else if (m.t === 'pics') { pics = m.list; tries = tried = 0; push() }
     else if (m.t === 'send') location.href = 'whatsapp://send?text=' + encodeURIComponent(m.text);
     else if (m.t === 'live') { live = {id: rnd(), on: m.on}; push() }
   }
