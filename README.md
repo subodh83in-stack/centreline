@@ -55,6 +55,14 @@ In career stats, a player's doubles aces, winners, faults and errors are their o
 
 The camera phone keeps its screen on while the camera screen is open. After a minute it goes almost black to save battery, but it is still awake and filming. If the power button is pressed or another app opens, a "Centreline is filming" notice keeps the camera and stream running. Turn off camera ends it. Keep the phone charging, and turn on Do Not Disturb so a call can't take the microphone.
 
+## Player photos on the video
+
+Tap Show photos on video on the match screen, and the stats on the video get each player's photo beside them, or their initials when there is no photo. It is off until the scorer turns it on, and Hide photos on video takes them away. Everyone who can watch the stream can see these photos, so ask a parent before showing a junior's. The photos go from the scoring phone to the camera phone directly and are kept there only while its camera screen is open. Both phones need build 8 or newer.
+
+## Progress
+
+A player's page shows a chart of the last 20 finished matches: points won, unforced errors, double faults, winners, aces or break points. Errors, double faults, winners and aces are counted per set. It appears after 3 finished matches, and from 10 matches it compares the last 5 with the 5 before. Share progress makes a picture of the chart being shown.
+
 ## Serve speed and landing dot (trial)
 
 On the scoring phone, tap Turn on serve speed on the match screen. The camera phone finds the court lines by itself, then follows the ball: a green mark shows where it lands and fades within a second, and a serve's speed shows at the top right for 4 seconds. Turning it on the first time restarts the camera for a moment, so do it before going live.
@@ -101,7 +109,7 @@ Reset match returns the score to 0-0 with the same players. Undo reset brings th
 
 ## Stats pictures
 
-Download stats on the match screen, or Download match stats on the stats page, makes a picture of the score and stats, during a match or after it. A player's page has Download career stats and, under each match, Download match stats. The players page has Download all players' stats. Share sends the picture to WhatsApp or another app. Save image puts it in the gallery (Android 10 or newer). Pictures never show a date of birth.
+Download stats on the match screen, or Download match stats on the stats page, makes a picture of the score and stats, during a match or after it. A player's page has Share career stats, Share progress and, under each match, Download match stats. The players page has Download all players' stats. Share sends the picture to WhatsApp or another app. Save image puts it in the gallery (Android 10 or newer). Pictures never show a date of birth.
 
 ## Good to know
 
