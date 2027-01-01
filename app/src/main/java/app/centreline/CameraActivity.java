@@ -18,8 +18,10 @@ import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.InputType;
 import android.util.Base64;
+import android.util.Range;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
@@ -33,6 +35,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.pedro.common.ConnectChecker;
 import com.pedro.encoder.input.gl.render.filters.object.ImageFilterRender;
+import com.pedro.encoder.input.video.CameraHelper;
 import com.pedro.encoder.input.sources.audio.MicrophoneSource;
 import com.pedro.encoder.input.sources.video.Camera2Source;
 import com.pedro.library.generic.GenericStream;
@@ -57,7 +60,14 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   private SharedPreferences prefs;
   private GenericStream stream;
   private Camera2Source camera;
-  private ImageFilterRender overlay;
+  private Layer overlay;
+  private Show show;
+  private Live online;
+  private float zoom = 1;
+  private long zoomSent;
+  private LinearLayout lens;
+  private TextView level;
+  private ScaleGestureDetector pinch;
   private BitrateAdapter bitrate;
   private Booth booth;
   private Radio radio;
@@ -180,6 +190,27 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     keyCard.addView(Ui.button(this, "Save key", Ui.BALL, Ui.INK, v -> saveKey()), Ui.wide(this, 10));
     root.addView(keyCard, place(Ui.dp(this, 360), Gravity.CENTER, m));
 
+    lens = Ui.column(this, 10);
+    lens.setBackground(Ui.box(this, 0xCC0B2F3A));
+    LinearLayout size = new LinearLayout(this);
+    size.setGravity(Gravity.CENTER);
+    LinearLayout.LayoutParams each = new LinearLayout.LayoutParams(Ui.dp(this, 60), -2);
+    View out = Ui.button(this, "\u2013", 0x2EFFFFFF, Color.WHITE, v -> step(false)), in = Ui.button(this, "+", 0x2EFFFFFF, Color.WHITE, v -> step(true));
+    out.setContentDescription("Zoom out");
+    in.setContentDescription("Zoom in");
+    level = Ui.text(this, "1.0x", 18, Color.WHITE, true);
+    level.setGravity(Gravity.CENTER);
+    size.addView(out, each);
+    size.addView(level, new LinearLayout.LayoutParams(Ui.dp(this, 64), -2));
+    size.addView(in, each);
+    lens.addView(size);
+    lens.addView(Ui.button(this, "Switch camera", 0x2EFFFFFF, Color.WHITE, v -> turnAround()), Ui.wide(this, 8));
+    lens.setVisibility(View.GONE);
+    root.addView(lens, place(-2, Gravity.CENTER_VERTICAL | Gravity.START, m));
+    pinch = new ScaleGestureDetector(this, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+      @Override public boolean onScale(ScaleGestureDetector d) { zoom(zoom * d.getScaleFactor()); return true; }
+    });
+
     dim = Ui.text(this, "Filming. The screen is dark to save battery, but the phone is awake.\nHold for 2 seconds to unlock.", 16, 0x99FFFFFF, false);
     dim.setGravity(Gravity.CENTER);
     dim.setBackgroundColor(0xF2000000);
@@ -264,7 +295,11 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
 
   /** Once a scoring phone is connected, or a match is live, touches do nothing except a 2-second hold. */
   @Override public boolean dispatchTouchEvent(MotionEvent e) {
-    if (!locked()) return super.dispatchTouchEvent(e);
+    if (!locked()) {
+      if (unlocked) { ui.removeCallbacks(relock); ui.postDelayed(relock, 20000); } // not while somebody is setting the picture
+      if (running && !asking()) pinch.onTouchEvent(e);
+      return super.dispatchTouchEvent(e);
+    }
     int a = e.getActionMasked();
     if (a == MotionEvent.ACTION_DOWN) { bright(); ui.postDelayed(unlock, 2000); }
     else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) ui.removeCallbacks(unlock);
@@ -297,6 +332,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     guestCard.setVisibility(lock || !iphone || asking() ? View.GONE : View.VISIBLE);
     if (iphone && !lock) invite();
     off.setVisibility(lock ? View.GONE : View.VISIBLE);
+    lens.setVisibility(lock || asking() ? View.GONE : View.VISIBLE);
     court.setVisibility(asking() ? View.VISIBLE : View.GONE);
     line.setBackground(Ui.box(this, sending ? 0xE6C4171C : Ui.NAVY)); // red while live, like the Live tag
     code.setText(booth.pin());
@@ -321,12 +357,14 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
 
     String pass = prefs.getString("cameraPass", "");
     if (pass.isEmpty()) { pass = Booth.secret(); prefs.edit().putString("cameraPass", pass).apply(); }
+    online = new Live(() -> ui.post(() -> { if (running) tellScorer(); }));
     booth = new Booth(this, pass, prefs.getString("lastLive", ""));
     boolean recent = System.currentTimeMillis() - prefs.getLong("savedAt", 0) < RECENT;
     if (recent) try { view = Json.map(Json.parse(prefs.getString("view", "{}"))); } catch (RuntimeException e) { view = Json.of(); }
     shown = Json.str(Json.map(view.get("brk")).get("id")); // after a restart, open stats come back without the music
     stats = !shown.isEmpty();
     tracker.want(tracking());
+    online.set(Json.map(view.get("share")));
 
     running = true;
     preview.getHolder().addCallback(new SurfaceHolder.Callback() {
@@ -383,7 +421,8 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
 
   /** Puts the score on the picture. It is painted first, so no frame goes out without it. */
   private void mount() {
-    overlay = new ImageFilterRender();
+    overlay = new Layer(R.raw.layer);
+    show = null;
     paint();
     overlay.setScale(100f, 100f);
     overlay.setPosition(0f, 0f);
@@ -391,6 +430,54 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     stream.getGlInterface().addFilter(overlay);
     dot = null;
     if (tracking()) dots();
+    if (stats) open();
+  }
+
+  /** Brings the stats on, softly, on a layer above everything else. Closing them only tells that layer to fade. */
+  private void open() {
+    if (overlay == null) return;
+    float[] shape = new float[6];
+    Bitmap b = ScoreBoard.stats(view, WIDTH, HEIGHT, photos, shape);
+    boolean first = show == null;
+    if (first) show = new Show();
+    show.shape(shape);
+    show.lights(!hot());
+    show.setImage(b);
+    if (first) stream.getGlInterface().addFilter(show);
+    show.on(true);
+  }
+
+  /* ---------- zoom and the other camera ---------- */
+
+  private boolean front() { return camera != null && camera.getCameraFacing() == CameraHelper.Facing.FRONT; }
+
+  private void zoom(float to) {
+    if (camera == null || !camera.isRunning()) return;
+    Range<Float> r = camera.getZoomRange();
+    float low = Math.max(.5f, r.getLower()), high = Math.min(8, r.getUpper());
+    zoom = Math.max(low, Math.min(Math.max(low, high), to));
+    if (Math.abs(zoom - 1) < .04f) zoom = 1;
+    long now = SystemClock.elapsedRealtime();
+    if (now - zoomSent > 40) { zoomSent = now; camera.setZoom(zoom); }
+    ui.removeCallbacks(settle);
+    ui.postDelayed(settle, 250);
+    level.setText(String.format(java.util.Locale.US, "%.1fx", zoom));
+  }
+
+  private void step(boolean in) {
+    float to = in ? zoom * 1.25f : zoom / 1.25f;
+    zoom(zoom < 1 && to > 1 || zoom > 1 && to < 1 ? 1 : to); // never skips the normal view
+  }
+
+  /** After the last pinch: the exact zoom, and the ball tracker looks for the court again. */
+  private final Runnable settle = () -> { if (!running) return; camera.setZoom(zoom); tracker.lens(front(), zoom); };
+
+  /** Works while live too: the stream carries on and viewers see the picture stand still for a moment. */
+  private void turnAround() {
+    try { camera.switchCamera(); } catch (RuntimeException e) { try { camera.switchCamera(); } catch (RuntimeException f) { /* watch() starts it again */ } }
+    zoom = 1;
+    level.setText("1.0x");
+    tracker.lens(front(), zoom);
   }
 
   private boolean tracking() { return Boolean.TRUE.equals(view.get("ball")); }
@@ -447,6 +534,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     running = false;
     wanted = false;
     Filming.stop(this);
+    if (online != null) online.stop();
     if (radio != null) { radio.stop(); door.stop(); wifi.stop(); }
     ui.removeCallbacksAndMessages(null);
     if (stream != null) { if (stream.isStreaming()) stream.stopStream(); stream.release(); }
@@ -456,7 +544,9 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     @Override public void run() {
       picture = camera.isRunning();
       if (!picture && (stream.isOnPreview() || stream.isStreaming())) try { camera.restart(); } catch (RuntimeException e) { /* another app has the camera, try again soon */ }
-      tracker.check(camera, CameraActivity.this, turn(), hot());
+      if (picture && Math.abs(camera.getZoom() - zoom) > .03f) camera.setZoom(zoom); // a camera that restarts forgets its zoom
+      if (!front()) tracker.check(camera, CameraActivity.this, turn(), hot());
+      if (show != null) show.lights(!hot());
       if (wanted) prefs.edit().putLong("savedAt", System.currentTimeMillis()).apply();
       tellScorer();
       refresh();
@@ -485,7 +575,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
       Map<String, Object> all = own.load();
       for (Map.Entry<String, Object> e : shared.load().entrySet()) if (e.getKey().contains(":")) all.put(e.getKey(), e.getValue());
       String start = "<script>const CL=" + Json.write(Json.of("token", prefs.getString("door", ""), "data", all)).replace("<", "\\u003c") + "</script><script>" + asset("browser.js") + "</script>";
-      return asset("scorer.html").replaceFirst("<script>", java.util.regex.Matcher.quoteReplacement(start + "<script>"));
+      return asset("scorer.html").replace("<script src=\"live.js\"></script>", "<script>" + asset("live.js") + "</script>").replaceFirst("<script>", java.util.regex.Matcher.quoteReplacement(start + "<script>"));
     }
 
     @Override public boolean keep(String key, String value) {
@@ -531,9 +621,11 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     stats = !id.isEmpty(); // they stay until the scorer closes them
     if (fresh) jingle.play(); else if (!stats) jingle.stop();
     if (!Boolean.TRUE.equals(v.get("pho"))) photos.clear();
+    online.set(Json.map(v.get("share")));
     tracker.want(tracking());
     if (tracking()) dots();
     paint();
+    if (stats) open(); else if (show != null) show.on(false);
   }
 
   /** Kept only while this screen is open, and only while the scorer shows photos. */
@@ -545,13 +637,13 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
       if (b == null) return;
       if (photos.size() >= 8) photos.remove(photos.keySet().iterator().next());
       photos.put(key, b);
-      if (stats) paint();
+      if (view.containsKey("end")) paint(); else if (stats) open();
     } catch (IllegalArgumentException e) { /* a damaged photo: the initials show instead */ }
   }
 
   @Override public Map<String, Object> report() {
     BatteryManager b = getSystemService(BatteryManager.class);
-    return Json.of("picture", picture, "batt", b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), "chg", b.isCharging(), "hot", hot(), "ball", tracker.state(), "has", new ArrayList<Object>(photos.keySet()),
+    return Json.of("picture", picture, "batt", b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), "chg", b.isCharging(), "hot", hot(), "ball", tracker.state(), "has", new ArrayList<Object>(photos.keySet()), "net", online.state(), "tok", online.token(),
         "yt", !wanted ? "off" : sending ? "live" : accepted ? "retry" : "starting", "error", error);
   }
 

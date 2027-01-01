@@ -98,12 +98,24 @@ public class ScorerActivity extends Activity implements Radio.Ear {
           case "view": desk.view(Json.map(m.get("view"))); break;
           case "pics": desk.pics(Json.list(m.get("list"))); break;
           case "live": desk.live(Boolean.TRUE.equals(m.get("on"))); break;
+          case "online": online.set(Json.map(m.get("share"))); break;
+          case "open": watch(Json.str(m.get("url"))); break;
           case "send": send(Json.str(m.get("text"))); break;
           case "close": finish(); break;
           default:
         }
       });
     }
+  }
+
+  private final Live online = new Live(() -> ui.post(() -> tellNet()));
+
+  /** How sending the score is going, when this phone does it itself because there is no camera phone. */
+  private void tellNet() { tell(Json.of("t", "net", "net", online.state(), "tok", online.token())); }
+
+  private void watch(String url) {
+    if (!url.startsWith("https://www.youtube.com/")) return;
+    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (ActivityNotFoundException e) { /* no browser and no YouTube */ }
   }
 
   /** Opens WhatsApp with the message ready to send, or the phone's own share list without it. */
@@ -208,6 +220,7 @@ public class ScorerActivity extends Activity implements Radio.Ear {
     WebView w = web;
     web = null;
     radio.stop();
+    online.stop();
     umpire.close();
     super.onDestroy();
     w.destroy();

@@ -14,26 +14,59 @@ import java.util.Map;
 
 /** Draws the TV-style score at the bottom left of the picture, on a see-through image the size of the video. */
 final class ScoreBoard {
-  private static final int DARK = Color.rgb(11, 47, 58), MID = Color.rgb(43, 75, 85), BALL = Color.rgb(230, 240, 74), CLAY = Color.rgb(255, 150, 105), DIM = 0x99FFFFFF;
+  private static final int DARK = Color.rgb(11, 47, 58), MID = Color.rgb(43, 75, 85), BALL = Color.rgb(230, 240, 74), CLAY = Color.rgb(255, 150, 105), DIM = 0xCCFFFFFF,
+      GLASS = 0xB30B2F3A, GLASS_NOW = 0xBF3A5660, GLASS_WHITE = 0xB3FFFFFF; // the score lets 30% of the court through
+  private static final String DOWNLOAD = "Download to", STREAM = "stream your match";
 
   private static final class Column {
     final float width; final String[] text; final int back; final int[] ink;
     Column(float width, String a, String b, int back, int inkA, int inkB) { this.width = width; text = new String[]{a, b}; this.back = back; ink = new int[]{inkA, inkB}; }
   }
 
-  /** The match stats between games, in the middle of the picture. The score stays visible below. */
-  private static void stats(Canvas c, Map<String, Object> v, int w, float u, Paint t, Paint r, Map<String, Bitmap> photos) {
+  /**
+   * The match stats between games, on an image of their own that Show moves the lights over. The score stays visible below.
+   * shape gets the left and right edge of the stats, then the top and bottom of each row of photos. The two faces of the sign
+   * are at the bottom: the name where it belongs, the message beside it for Show to fetch.
+   */
+  static Bitmap stats(Map<String, Object> v, int w, int h, Map<String, Bitmap> photos, float[] shape) {
+    Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+    Canvas c = new Canvas(bmp);
+    float u = h / 720f;
+    Paint t = new Paint(Paint.ANTI_ALIAS_FLAG), r = new Paint(Paint.ANTI_ALIAS_FLAG);
+    t.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+    stats(c, v, w, u, t, r, photos, shape);
+    float top = 634.5f * u, tall = 62 * u, wide = 213 * u, left = 1035.5f * u, back = 793.5f * u;
+    r.setColor(GLASS);
+    c.drawRoundRect(left, top, left + wide, top + tall, 10 * u, 10 * u, r);
+    logo(c, left + 9 * u, top + 9 * u, 44 * u, r);
+    text(c, t, "Centreline", left + 64 * u, top + 42 * u, 31 * u, Color.WHITE, Paint.Align.LEFT, wide - 74 * u);
+    r.setColor(BALL);
+    c.drawRoundRect(back, top, back + wide, top + tall, 10 * u, 10 * u, r);
+    text(c, t, DOWNLOAD, back + wide / 2, top + 27 * u, 23 * u, 0xFF17230A, Paint.Align.CENTER, wide - 16 * u);
+    text(c, t, STREAM, back + wide / 2, top + 51 * u, 23 * u, 0xFF17230A, Paint.Align.CENTER, wide - 16 * u);
+    return bmp;
+  }
+
+  private static void stats(Canvas c, Map<String, Object> v, int w, float u, Paint t, Paint r, Map<String, Bitmap> photos, float[] shape) {
     Map<String, Object> b = Json.map(v.get("brk"));
-    List<Object> rows = Json.list(b.get("rows")), names = Json.list(v.get("n"));
+    List<Object> rows = Json.list(b.get("rows")), names = Json.list(v.get("n")), flags = Json.list(v.get("fl"));
     if (rows.isEmpty() || names.size() != 2) return;
     List<Object> pics = Json.list(b.get("pics"));
     float width = (pics.isEmpty() ? 720 : 688) * u, x = (w - width) / 2, y = 30 * u, pad = 34 * u, in = width - 2 * pad, row = (rows.size() > 6 ? 54 : 62) * u, head = 116 * u;
+    shape[0] = x / u;
+    shape[1] = (x + width) / u;
+    shape[2] = shape[3] = shape[4] = shape[5] = 0;
+    if (pics.size() == 2 || pics.size() == 4) {
+      float all = (head + rows.size() * row + 14 * u) / u, each = pics.size() / 2, one = (all - (each - 1) * 8) / each, face = one - (each == 1 ? 62 : 46) - 9;
+      shape[2] = 30; shape[3] = 30 + face;
+      if (each == 2) { shape[4] = 30 + one + 8; shape[5] = shape[4] + face; }
+    }
     if (pics.size() == 2 || pics.size() == 4) for (int i = 0; i < pics.size(); i++) card(c, Json.map(pics.get(i)), i, pics.size() / 2, x, width, y, head + rows.size() * row + 14 * u, u, t, r, photos);
     r.setColor(0xF20B2F3A);
     c.drawRoundRect(x, y, x + width, y + head + rows.size() * row + 14 * u, 14 * u, 14 * u, r);
     text(c, t, Json.str(b.get("t")), x + width / 2, y + 42 * u, 26 * u, 0xCCFFFFFF, Paint.Align.CENTER, in);
-    text(c, t, Json.str(names.get(0)), x + pad, y + 86 * u, 38 * u, BALL, Paint.Align.LEFT, in * 0.48f);
-    text(c, t, Json.str(names.get(1)), x + width - pad, y + 86 * u, 38 * u, CLAY, Paint.Align.RIGHT, in * 0.48f);
+    text(c, t, pics.isEmpty() ? flagged(names.get(0), flag(flags, 0)) : Json.str(names.get(0)), x + pad, y + 86 * u, 38 * u, BALL, Paint.Align.LEFT, in * 0.48f);
+    text(c, t, pics.isEmpty() ? flagged(names.get(1), flag(flags, 1)) : Json.str(names.get(1)), x + width - pad, y + 86 * u, 38 * u, CLAY, Paint.Align.RIGHT, in * 0.48f);
     for (int i = 0; i < rows.size(); i++) {
       List<Object> k = Json.list(rows.get(i));
       if (k.size() != 5) continue;
@@ -83,7 +116,7 @@ final class ScoreBoard {
       Map<String, Object> p = Json.map(pics.get(who + 2 * i));
       float a = left + i * (wide + gap);
       face(c, p, a, top, wide, tall, t, r, photos);
-      text(c, t, Json.str(p.get("n")), a + wide / 2, top + tall + name * 1.15f, name, Color.WHITE, Paint.Align.CENTER, wide - 12 * u);
+      text(c, t, flagged(p.get("n"), Json.str(p.get("f"))), a + wide / 2, top + tall + name * 1.15f, name, Color.WHITE, Paint.Align.CENTER, wide - 12 * u);
     }
     if (!label.isEmpty()) text(c, t, label, left + all / 2, top + tall + name * 1.4f + sub, sub, big ? BALL : 0xC8FFFFFF, Paint.Align.CENTER, all);
     c.restore();
@@ -157,7 +190,7 @@ final class ScoreBoard {
     face(c, p, left, top, wide, face, t, r, photos);
     r.setColor(DARK);
     c.drawRect(left, top + face, left + wide, top + tall, r);
-    text(c, t, Json.str(p.get("n")), left + wide / 2, top + face + strip * .68f, (each == 1 ? 31 : 26) * u, Color.WHITE, Paint.Align.CENTER, wide - 20 * u);
+    text(c, t, flagged(p.get("n"), Json.str(p.get("f"))), left + wide / 2, top + face + strip * .68f, (each == 1 ? 31 : 26) * u, Color.WHITE, Paint.Align.CENTER, wide - 20 * u);
     r.setColor(i % 2 == 0 ? BALL : CLAY);
     c.drawRect(left, top + tall - 9 * u, left + wide, top + tall, r);
     c.restore();
@@ -183,7 +216,11 @@ final class ScoreBoard {
     return b;
   }
 
-  /** serve is a speed in km/h for the top right corner, or 0. */
+  private static String flag(List<Object> flags, int i) { return i < flags.size() ? Json.str(flags.get(i)) : ""; }
+
+  private static String flagged(Object name, String flag) { return flag.isEmpty() ? Json.str(name) : Json.str(name) + " " + flag; }
+
+  /** serve is a speed in km/h for the top right corner, or 0. With stats, the photos need that corner. */
   static Bitmap draw(Map<String, Object> v, int w, int h, boolean stats, int serve, Map<String, Bitmap> photos) {
     Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
     Canvas c = new Canvas(bmp);
@@ -192,7 +229,6 @@ final class ScoreBoard {
     t.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
     if (!Boolean.TRUE.equals(v.get("go"))) return bmp;
     if (v.containsKey("end")) { end(c, v, w, h, u, t, r, photos); return bmp; }
-    if (stats) stats(c, v, w, u, t, r, photos);
     if (serve > 0 && !(stats && !Json.list(Json.map(v.get("brk")).get("pics")).isEmpty())) {
       float right = w - 32 * u, top = 30 * u, wide = 212 * u, tall = 92 * u;
       r.setColor(0xF20B2F3A);
@@ -203,51 +239,51 @@ final class ScoreBoard {
     }
     boolean over = v.get("win") != null;
     {
-      List<Object> names = Json.list(v.get("n")), g = Json.list(v.get("g")), p = Json.list(v.get("p"));
+      List<Object> names = Json.list(v.get("n")), flags = Json.list(v.get("fl")), g = Json.list(v.get("g")), p = Json.list(v.get("p"));
       if (names.size() == 2) {
-        t.setTextSize(33 * u);
-        float nameWidth = Math.max(t.measureText(Json.str(names.get(0))), t.measureText(Json.str(names.get(1)))) + 58 * u;
+        float k = .7f * u; // everything in the score box is 30% smaller than it first was, so more of the court shows
+        t.setTextSize(33 * k);
+        boolean flagged = !flag(flags, 0).isEmpty() || !flag(flags, 1).isEmpty();
+        float mark = flagged ? 43 * k : 0, nameWidth = Math.max(t.measureText(Json.str(names.get(0))), t.measureText(Json.str(names.get(1)))) + 58 * k + mark;
         List<Column> cols = new ArrayList<>();
         for (Object o : Json.list(v.get("sets"))) {
           Map<String, Object> s = Json.map(o);
           List<Object> games = Json.list(s.get("g"));
           int won = Json.num(s.get("w"), 0);
-          if (games.size() == 2) cols.add(new Column(48 * u, Json.str(games.get(0)), Json.str(games.get(1)), DARK, won == 0 ? Color.WHITE : DIM, won == 1 ? Color.WHITE : DIM));
+          if (games.size() == 2) cols.add(new Column(48 * k, Json.str(games.get(0)), Json.str(games.get(1)), GLASS, won == 0 ? Color.WHITE : DIM, won == 1 ? Color.WHITE : DIM));
         }
         if (!over && g.size() == 2 && p.size() == 2) {
-          cols.add(new Column(50 * u, Json.str(g.get(0)), Json.str(g.get(1)), MID, Color.WHITE, Color.WHITE));
-          cols.add(new Column(68 * u, Json.str(p.get(0)), Json.str(p.get(1)), Color.WHITE, DARK, DARK));
+          cols.add(new Column(50 * k, Json.str(g.get(0)), Json.str(g.get(1)), GLASS_NOW, Color.WHITE, Color.WHITE));
+          cols.add(new Column(68 * k, Json.str(p.get(0)), Json.str(p.get(1)), GLASS_WHITE, DARK, DARK));
         }
         String event = Json.str(v.get("ev"));
-        float row = 52 * u, top = h - (event.isEmpty() ? 32 : 50) * u - 2 * row, drop = -(t.ascent() + t.descent()) / 2;
+        float row = 52 * k, left = 32 * u, top = h - (event.isEmpty() ? 24 : 45.5f) * u - 2 * row, drop = -(t.ascent() + t.descent()) / 2;
         if (!event.isEmpty()) {
-          t.setTextSize(16 * u);
+          t.setTextSize(13.4f * u);
           float room = 760 * u, wide = Math.min(room, t.measureText(event));
-          r.setColor(0xD90B2F3A);
-          c.drawRect(32 * u, top + 2 * row + 2 * u, 32 * u + wide + 28 * u, top + 2 * row + 26 * u, r);
-          text(c, t, event, 46 * u, top + 2 * row + 19.5f * u, 16 * u, Color.WHITE, Paint.Align.LEFT, room);
-          t.setTextSize(33 * u);
+          r.setColor(GLASS);
+          c.drawRect(left, top + 2 * row + 2 * u, left + wide + 20 * u, top + 2 * row + 21.5f * u, r);
+          text(c, t, event, left + 10 * u, top + 2 * row + 16.3f * u, 13.4f * u, Color.WHITE, Paint.Align.LEFT, room);
+          t.setTextSize(33 * k);
         }
+        float x = left;
+        r.setColor(GLASS);
+        c.drawRect(x, top, x + nameWidth, top + 2 * row, r);
+        for (Column q : cols) { r.setColor(q.back); c.drawRect(x + nameWidth, top, x + nameWidth + q.width, top + 2 * row, r); x += q.width; }
         for (int i = 0; i < 2; i++) {
-          float x = 32 * u, y = top + i * row, mid = y + row / 2;
-          r.setColor(DARK);
-          c.drawRect(x, y, x + nameWidth, y + row, r);
-          t.setColor(Color.WHITE);
+          x = left;
+          float mid = top + i * row + row / 2;
           t.setTextAlign(Paint.Align.LEFT);
-          c.drawText(Json.str(names.get(i)), x + 14 * u, mid + drop, t);
-          if (!over && Json.num(v.get("srv"), 0) == i) { r.setColor(BALL); c.drawCircle(x + nameWidth - 20 * u, mid, 7 * u, r); }
+          t.setColor(Color.WHITE);
+          if (flagged) { t.setTextSize(27 * k); c.drawText(flag(flags, i), x + 14 * k, mid + drop * .86f, t); t.setTextSize(33 * k); }
+          c.drawText(Json.str(names.get(i)), x + 14 * k + mark, mid + drop, t);
+          if (!over && Json.num(v.get("srv"), 0) == i) { r.setColor(BALL); c.drawCircle(x + nameWidth - 20 * k, mid, 7 * k, r); }
           x += nameWidth;
           t.setTextAlign(Paint.Align.CENTER);
-          for (Column k : cols) {
-            r.setColor(k.back);
-            c.drawRect(x, y, x + k.width, y + row, r);
-            t.setColor(k.ink[i]);
-            c.drawText(k.text[i], x + k.width / 2, mid + drop, t);
-            x += k.width;
-          }
+          for (Column q : cols) { t.setColor(q.ink[i]); c.drawText(q.text[i], x + q.width / 2, mid + drop, t); x += q.width; }
         }
         r.setColor(0x3DFFFFFF);
-        c.drawRect(32 * u, top + row - u, 32 * u + nameWidth, top + row, r);
+        c.drawRect(left, top + row - u / 2, left + nameWidth, top + row + u / 2, r);
       }
     }
     String say = Json.str(v.get("cap"));

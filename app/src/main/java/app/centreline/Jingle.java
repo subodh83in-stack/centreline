@@ -4,7 +4,7 @@ import com.pedro.encoder.input.audio.CustomAudioEffect;
 
 /** Mixes the stats music into the stream's sound and turns the court down under it. The phone itself stays silent. */
 final class Jingle extends CustomAudioEffect {
-  private static final float MUSIC = 0.75f, COURT = 0.3f, STEP = 1f / (44100 * 0.25f);
+  private static final float MUSIC = 0.75f, COURT = 0.3f, STEP = 1f / 44100;
   private final byte[] music;
   private int at;
   private boolean on;
@@ -15,16 +15,18 @@ final class Jingle extends CustomAudioEffect {
 
   synchronized void play() { at = 0; level = 0; on = true; }
 
-  /** Fades out, for when the scorer closes the stats early. */
+  /** Fades out over a second, together with the stats. */
   synchronized void stop() { on = false; }
 
   @Override public synchronized byte[] process(byte[] pcm) {
     if (!on && level <= 0) return pcm;
     for (int i = 0; i + 3 < pcm.length; i += 4) {
-      if (at + 3 >= music.length) on = false;
-      level = on ? Math.min(1, level + STEP * 5) : Math.max(0, level - STEP);
+      if (at + 3 >= music.length) at = 0; // it was made to go round without a gap
+      if (music.length < 4) on = false;
+      level = on ? Math.min(1, level + STEP * 20) : Math.max(0, level - STEP);
+      float loud = level * (float) Math.sqrt(level);
       for (int c = 0; c < 4; c += 2) {
-        float m = at + 3 < music.length ? sample(music, at + c) * MUSIC * level : 0;
+        float m = at + 3 < music.length ? sample(music, at + c) * MUSIC * loud : 0;
         int v = Math.round(sample(pcm, i + c) * (1 - (1 - COURT) * level) + m);
         v = Math.max(-32768, Math.min(32767, v));
         pcm[i + c] = (byte) v;

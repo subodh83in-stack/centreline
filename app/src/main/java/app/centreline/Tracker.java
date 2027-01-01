@@ -25,6 +25,7 @@ final class Tracker {
   private volatile Pitch pitch, fresh;
   private volatile long last, looked;
   private volatile int moved;
+  private volatile String wait = "";
   private long since;
   private int sensor = -1, count;
   private double cost;
@@ -32,8 +33,8 @@ final class Tracker {
   /** landed runs on the camera's thread. */
   Tracker(BiConsumer<Ball.Landing, Pitch> landed) { this.landed = landed; }
 
-  /** off, looking (for the court), on, hot, slow or none (this phone can't do it). */
-  String state() { return !on ? "off" : gone ? "none" : hot ? "hot" : slow ? "slow" : pitch == null ? "looking" : "on"; }
+  /** off, looking (for the court), on, hot, slow, none (this phone can't do it), front or zoom (the lines can't be measured). */
+  String state() { return !on ? "off" : gone ? "none" : !wait.isEmpty() ? wait : hot ? "hot" : slow ? "slow" : pitch == null ? "looking" : "on"; }
 
   void want(boolean yes) {
     if (yes == on) return;
@@ -41,6 +42,13 @@ final class Tracker {
     slow = false;
     cost = 0;
     count = 0;
+    forget();
+  }
+
+  /** The picture changed: another lens or another zoom. */
+  void lens(boolean front, float zoom) {
+    String w = front ? "front" : zoom > 1.35f || zoom < .75f ? "zoom" : "";
+    wait = w;
     forget();
   }
 
@@ -80,7 +88,7 @@ final class Tracker {
   private void picture(Image image) {
     long now = SystemClock.elapsedRealtime();
     last = now;
-    if (!on || hot || slow || gone) return;
+    if (!on || hot || slow || gone || !wait.isEmpty()) return;
     if (image.getWidth() != Pitch.W || image.getHeight() != Pitch.H) { gone = true; return; }
     try {
       byte[] to = ball.next();
