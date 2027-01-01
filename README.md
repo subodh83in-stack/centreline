@@ -77,13 +77,34 @@ It needs a camera that does not move, behind the middle of the baseline, that se
 
 How it works: `Pitch.java` works out the camera's place from the white lines, `Ball.java` follows small moving spots and only believes the ones whose whole flight fits gravity and air drag, and `Tracker.java` hands them the pictures.
 
+## Live matches
+
+Share this match live puts the players' names, flags, score, stats, tournament, category and round online, with the YouTube link if there is one. It is off for every new match until the scorer turns it on, and turning it off deletes the match from the online database. Photos and dates of birth are never sent. Anyone can find a shared match by a whole name or tournament word, so ask a parent before sharing a junior's match.
+
+Live matches on the first page searches by player or tournament. It shows how many matches are live only when there are 3 or more, and never lists them. A finished match is marked Final and can be found for 1 day. Share on WhatsApp sends a link that opens the live score in any browser.
+
+It needs two things set up once:
+
+1. Firebase: a Realtime Database in locked mode with anonymous sign-in on. Paste `database.rules.json` under Realtime Database, Rules, and tap Publish. The addresses and the public key are in `Live.java` and `live.js`. No secret key is used.
+2. The web page behind the link: in this repository's Settings, Pages, choose Deploy from a branch, `main`, `/docs`. `docs/live.js` must be the same file as `app/src/main/assets/live.js`.
+
+The phone that is online sends the score: the camera phone when it is linked, otherwise the scoring phone.
+
+## Zoom and front camera
+
+These are on the camera phone only. Hold its screen for 2 seconds to unlock it, then pinch or tap - and + to zoom, or tap Switch camera. Serve speed and the landing dot pause on the front camera and when zoomed in.
+
+## Dark and light
+
+The switch with the moon and the sun is on the first page and at the top of every page. It starts dark and is remembered. The video is not affected.
+
 ## Sharing the live link
 
 While the camera phone is sending video, tap Share live link on the scoring phone. Enter the YouTube channel's name once, or paste the link of one stream. WhatsApp opens with the players' names and the link ready to send. The channel name only works for Public streams.
 
 ## Stats between games
 
-When a game ends, the scoring phone asks "Show match stats?". No goes straight back to scoring. Yes opens the stats on the scoring phone and in the middle of the video. They stay on both until the scorer taps Close, and scoring then continues. The score stays at the bottom left. The music plays once for 7 seconds when the stats open, only in the stream: the camera phone makes no sound on court. The court sound is turned down under it, not off. After the last game the video shows Final stats. The Stats button on the match screen shows them to the scorer only.
+When a game ends, the scoring phone asks "Show match stats?". No goes straight back to scoring. Yes opens the stats on the scoring phone and in the middle of the video. They stay on both until the scorer taps Close, and scoring then continues. The score stays at the bottom left. The music plays until the stats close, then both fade out over 1 second. It is only in the stream: the camera phone makes no sound on court. The court sound is turned down under it, not off. Two soft lights, one white and one yellow, move over the stats in opposite directions. At the bottom right a small Centreline sign turns over for 3 seconds to say "Download to stream your match". That text is in `ScoreBoard.java`, and the lights, the sign's timing and the closing are in `Show.java`. After the last game the video shows Final stats. The Stats button on the match screen shows them to the scorer only.
 
 ## Scoring without a camera phone
 
@@ -99,7 +120,9 @@ Player one and Player two are lists. Choose Add new player to take a photo and e
 
 Players and career stats opens each player's profile: age, matches won and lost, career totals and every match. A match counts when it finishes, or when it is stopped early with New match. Stopped matches add to the stats but not to wins or losses.
 
-Players, photos and results are stored on the scoring phone only. They are not backed up, and uninstalling the app or clearing its data deletes them. Get a parent's permission before adding anyone under 18.
+A country is optional. Its flag then shows beside the name in the lists, on the pictures and on the video. In doubles the score box shows one flag when both partners share a country, and none when they don't.
+
+Players, photos and results are stored on the scoring phone only, except what Share this match live sends (see Live matches). They are not backed up, and uninstalling the app or clearing its data deletes them. Get a parent's permission before adding anyone under 18.
 
 ## Umpire voice
 

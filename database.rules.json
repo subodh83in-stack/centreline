@@ -1,0 +1,32 @@
+{
+  "rules": {
+    "m": {
+      "$id": {
+        ".read": "data.child('at').val() > now - 86400000",
+        ".write": "auth != null && (data.exists() ? data.child('by').val() === auth.uid : (!newData.exists() || newData.child('by').val() === auth.uid))",
+        ".validate": "$id.matches(/^[a-z0-9]{12}$/) && newData.hasChildren(['by', 'at', 'd'])",
+        "by": { ".validate": "newData.val() === auth.uid" },
+        "at": { ".validate": "newData.val() === now" },
+        "d": { ".validate": "newData.isString() && newData.val().length < 6000" },
+        "$other": { ".validate": false }
+      }
+    },
+    "s": {
+      "$word": {
+        ".read": "$word.length >= 2",
+        "$id": {
+          ".write": "auth != null && (root.child('m').child($id).exists() ? root.child('m').child($id).child('by').val() === auth.uid : (!newData.exists() || newData.parent().parent().parent().child('m').child($id).child('by').val() === auth.uid))",
+          ".validate": "$word.length >= 2 && $word.length <= 40 && newData.val() === now"
+        }
+      }
+    },
+    "c": {
+      ".read": true,
+      ".indexOn": ".value",
+      "$phone": {
+        ".write": "auth != null && auth.uid === $phone",
+        ".validate": "newData.val() === now"
+      }
+    }
+  }
+}
