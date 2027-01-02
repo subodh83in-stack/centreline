@@ -71,7 +71,7 @@ A player's page shows a chart of the last 20 finished matches: points won, unfor
 
 ## Serve speed and landing dot (trial)
 
-On the scoring phone, tap Turn on serve speed on the match screen. The camera phone finds the court lines by itself, then follows the ball: a green mark shows where it lands and fades within a second, and a serve's speed shows at the top right for 4 seconds. Turning it on the first time restarts the camera for a moment, so do it before going live.
+On the scoring phone, tap Turn on serve speed on the match screen. The camera phone finds the court lines by itself, then follows the ball: a mark splashes where it lands and fades within about a second, green for in and red for out, and a serve's speed shows at the top right for 4 seconds. Turning it on the first time restarts the camera for a moment, so do it before going live. In and out follow the lines: the singles or doubles court by the match's category, and the service box for a serve. It is a fun feature and not for line calls.
 
 It needs a camera that does not move, behind the middle of the baseline, that sees the baseline and the net. Higher is better: 4 metres is much better than 2. Some shots are missed. Speeds can be about 10% off, and landing marks at the far end by half a metre, so they are not for line calls. It pauses when the phone is hot and stops when the phone is too slow. No pictures are kept or sent.
 
@@ -81,7 +81,7 @@ How it works: `Pitch.java` works out the camera's place from the white lines, `B
 
 Share this match live puts the players' names, flags, score, stats, tournament, category and round online, with the YouTube link if there is one. It is off for every new match until the scorer turns it on, and turning it off deletes the match from the online database. Photos and dates of birth are never sent. Anyone can find a shared match by a whole name or tournament word, so ask a parent before sharing a junior's match.
 
-Live matches on the first page searches by player or tournament. It shows how many matches are live only when there are 3 or more, and never lists them. A finished match is marked Final and can be found for 1 day. Share on WhatsApp sends a link that opens the live score in any browser.
+Live matches on the first page searches by player or tournament. It shows how many matches are live only when there are 3 or more, and never lists them. A finished match is marked Match ended and can be found for 1 day. Download stats on that page saves the score and stats as a picture. Share on WhatsApp sends a link that opens the live score in any browser.
 
 It needs two things set up once:
 
@@ -90,9 +90,13 @@ It needs two things set up once:
 
 The phone that is online sends the score: the camera phone when it is linked, otherwise the scoring phone.
 
-## Zoom and front camera
+## Camera, mic and YouTube key
 
 These are on the camera phone only. Hold its screen for 2 seconds to unlock it, then pinch or tap - and + to zoom, or tap Switch camera. Serve speed and the landing dot pause on the front camera and when zoomed in.
+
+With a USB camera plugged in, Switch camera offers it too. The phone asks once to allow it. If it is unplugged, the phone's own camera takes over. Zoom, serve speed and the landing dot don't work with it. The phone must support USB host (OTG), and a hub with power is needed to charge the phone at the same time.
+
+Mic chooses what the stream hears: Automatic, this phone, the USB camera or a plugged-in mic. Bluetooth mics aren't offered. YouTube key shows the last 4 characters of the saved key and changes it; stop YouTube first. When scoring with an iPhone, these are under Camera, mic and key. While live, the corner shows how much video is leaving the phone, in Mb/s.
 
 ## Dark and light
 
@@ -127,6 +131,8 @@ Players, photos and results are stored on the scoring phone only, except what Sh
 ## Umpire voice
 
 The scoring phone calls the score after every point, server's points first: "Fifteen love", "Deuce", "Ad in", "Game, Pillai. Pillai is leading the first set, three two". Undo and Edit score say "Correction" and the right score. Mute at the top of the match screen silences it with one tap, and Unmute brings it back with the current score. Umpire voice changes the voice and plays a sample. It uses the phone's own speech app and works without internet.
+
+A recorded voice can take its place. In Umpire voice, tap Record an umpire voice, then hold the button and say each of the 49 calls. You can stop and carry on later. From 18 calls on, Done switches the umpire to it. A call with a phrase that isn't recorded yet is said by the phone's voice. Each player's name is recorded in the player's profile; without one, the phone's voice says the name. Recordings stay on the phone that made them. An iPhone scorer can't record, but it uses what was recorded on the camera phone.
 
 ## Walkover and retirement
 
