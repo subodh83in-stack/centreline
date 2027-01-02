@@ -13,7 +13,9 @@ import com.google.android.gms.nearby.Nearby;
 import com.google.android.gms.nearby.connection.AdvertisingOptions;
 import com.google.android.gms.nearby.connection.ConnectionInfo;
 import com.google.android.gms.nearby.connection.ConnectionLifecycleCallback;
+import com.google.android.gms.nearby.connection.ConnectionOptions;
 import com.google.android.gms.nearby.connection.ConnectionResolution;
+import com.google.android.gms.nearby.connection.ConnectionType;
 import com.google.android.gms.nearby.connection.ConnectionsClient;
 import com.google.android.gms.nearby.connection.DiscoveredEndpointInfo;
 import com.google.android.gms.nearby.connection.DiscoveryOptions;
@@ -109,7 +111,17 @@ final class Radio {
     else nearby.startDiscovery(SERVICE, find, new DiscoveryOptions.Builder().setStrategy(Strategy.P2P_POINT_TO_POINT).build()).addOnSuccessListener(v -> fine()).addOnFailureListener(this::later);
   }
 
-  private void fine() { if (on) ear.trouble(""); }
+  /** With a Bluetooth speaker on this phone, the link must not take the radio away from it. Without one, it may use all it needs for range. */
+  private final ConnectionOptions gentle = new ConnectionOptions.Builder().setConnectionType(ConnectionType.NON_DISRUPTIVE).build();
+
+  /** The phones find each other over Bluetooth, and Android no longer turns it on by itself. */
+  private boolean silent() {
+    BluetoothManager b = context.getSystemService(BluetoothManager.class);
+    try { return b != null && b.getAdapter() != null && !b.getAdapter().isEnabled(); } catch (SecurityException e) { return false; }
+  }
+
+  private boolean told;
+  private void fine() { if (on) { told = silent(); ear.trouble(told ? "Turn on Bluetooth on this phone." : ""); } }
 
   private void later(Exception e) {
     if (!on) return;
@@ -121,8 +133,7 @@ final class Radio {
 
   private String why(int code) {
     if (code >= 8029 && code <= 8039) return "Allow nearby devices and precise location for Centreline in this phone’s settings (code " + code + ").";
-    BluetoothManager b = context.getSystemService(BluetoothManager.class);
-    try { if (b != null && b.getAdapter() != null && !b.getAdapter().isEnabled()) return "Turn on Bluetooth on this phone."; } catch (SecurityException e) { /* the code below says enough */ }
+    if (silent()) return "Turn on Bluetooth on this phone.";
     LocationManager l = context.getSystemService(LocationManager.class);
     if (Build.VERSION.SDK_INT >= 28 && l != null && !l.isLocationEnabled()) return "Turn on location on this phone.";
     return "The phones can’t link yet. Trying again (code " + code + ").";
@@ -143,6 +154,7 @@ final class Radio {
       long now = System.currentTimeMillis();
       if (peer != null && now - heard > 16000) drop(false);
       else if (peer == null && asking != null && now - askedAt > 30000) restart(0);
+      if (peer == null && told != silent()) { fine(); restart(0); }
       ui.postDelayed(this, 4000);
     }
   };
@@ -152,7 +164,7 @@ final class Radio {
       if (!on || peer != null || asking != null || skip.contains(id)) return;
       asking = id;
       askedAt = System.currentTimeMillis();
-      nearby.requestConnection("Centreline", id, life).addOnFailureListener(e -> restart(2000));
+      (Speaker.wireless(context) ? nearby.requestConnection("Centreline", id, life, gentle) : nearby.requestConnection("Centreline", id, life)).addOnFailureListener(e -> restart(2000));
     }
     @Override public void onEndpointLost(String id) { }
   };

@@ -7,35 +7,19 @@ import android.os.SystemClock;
  * The match stats on the picture. They open and close softly, two lights drift over them in opposite directions,
  * and the sign in the corner turns over now and then. All of it is worked out as each frame is drawn, so nothing is painted again.
  */
-final class Show extends Layer {
-  private static final float OPEN = 500, CLOSE = 1000, FIRST = 4000, TURN = 600, READ = 3000, AGAIN = 8000;
-  private volatile boolean on, lit = true;
-  private volatile long since = -10000;
-  private volatile float from;
+final class Show extends Fade {
+  private static final float FIRST = 4000, TURN = 600, READ = 3000, AGAIN = 8000;
+  private volatile boolean lit = true;
   private volatile float[] shape = {0, 1280, 0, 0, 0, 0};
   private final int[] now = new int[1];
   private int program, uLit, uLights, uEdge, uFaces, uFlip;
 
-  Show() { super(R.raw.show); setAlpha(0f); setScale(100f, 100f); setPosition(0f, 0f); }
+  Show() { super(R.raw.show); }
 
   /** left and right edge of the stats, then the top and bottom of the photos beside them. */
   void shape(float[] s) { shape = s; }
 
-  void on(boolean yes) {
-    if (yes == on) return;
-    from = level();
-    since = SystemClock.elapsedRealtime();
-    on = yes;
-  }
-
   void lights(boolean yes) { lit = yes; }
-
-  private float level() {
-    float gone = SystemClock.elapsedRealtime() - since, v = on ? from + gone / OPEN : from - gone / CLOSE;
-    return Math.max(0, Math.min(1, v));
-  }
-
-  static float smooth(float v) { return v * v * (3 - 2 * v); }
 
   /** Back and forth between two edges, a little softer where it turns. */
   static float drift(double t, double period, double phase, double lo, double hi) {
@@ -55,8 +39,6 @@ final class Show extends Layer {
   private long began;
 
   @Override public void drawFilter() {
-    float level = level();
-    setAlpha(smooth(level));
     super.drawFilter();
     GLES20.glGetIntegerv(GLES20.GL_CURRENT_PROGRAM, now, 0);
     if (now[0] != program) {

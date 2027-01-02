@@ -2,9 +2,11 @@ package app.centreline;
 
 import android.content.Context;
 import android.media.AudioAttributes;
+import android.os.Handler;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -25,10 +27,16 @@ final class Umpire {
   private final Consumer<List<Object>> found;
   private final TextToSpeech speech;
   private final Consumer<String> done;
+  private final Speaker speaker;
+  private final Handler ui;
+  private final File file;
   private boolean ready;
 
   /** found gets the voices to choose from, British first. An empty list means this phone can't speak English. done gets the id of a call that has ended, on any thread. */
-  Umpire(Context c, Consumer<List<Object>> found, Consumer<String> done) {
+  Umpire(Context c, Handler ui, Speaker speaker, Consumer<List<Object>> found, Consumer<String> done) {
+    this.ui = ui;
+    this.speaker = speaker;
+    file = new File(c.getCacheDir(), "call.wav");
     this.done = done;
     this.found = found;
     speech = new TextToSpeech(c.getApplicationContext(), status -> { ready = status == TextToSpeech.SUCCESS; list(); });
@@ -40,9 +48,9 @@ final class Umpire {
     if (ready) {
       speech.setOnUtteranceProgressListener(new UtteranceProgressListener() {
         @Override public void onStart(String id) { }
-        @Override public void onDone(String id) { done.accept(id); }
-        @Override @SuppressWarnings("deprecation") public void onError(String id) { done.accept(id); }
-        @Override public void onStop(String id, boolean cut) { done.accept(id); }
+        @Override public void onDone(String id) { if (id.startsWith("file:")) ui.post(() -> { if (id.equals(making)) { making = ""; speaker.play(id.substring(5), file); } }); else done.accept(id); }
+        @Override @SuppressWarnings("deprecation") public void onError(String id) { done.accept(id.replace("file:", "")); }
+        @Override public void onStop(String id, boolean cut) { done.accept(id.replace("file:", "")); }
       });
       speech.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
       speech.setSpeechRate(0.92f); // slow and low, like a chair umpire
@@ -76,10 +84,20 @@ final class Umpire {
     if (!ready) { done.accept(id); return; }
     Voice v = voices.get(voice);
     if (v != null) speech.setVoice(v);
+    if (speaker.to() != null) { // Android only lets the phone's own voice out of a chosen speaker as a recording
+      if (!after) speaker.hush();
+      making = "file:" + (id.isEmpty() ? "score" + ++calls : id);
+      speech.stop();
+      if (speech.synthesizeToFile(text, null, file, making) != TextToSpeech.SUCCESS) done.accept(id);
+      return;
+    }
     speech.speak(text, after ? TextToSpeech.QUEUE_ADD : TextToSpeech.QUEUE_FLUSH, null, id.isEmpty() ? "score" : id);
   }
 
-  void hush() { if (ready) speech.stop(); }
+  private String making = "";
+  private int calls;
+
+  void hush() { making = ""; if (ready) speech.stop(); }
 
   void close() { ready = false; speech.shutdown(); }
 }

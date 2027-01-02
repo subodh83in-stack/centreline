@@ -36,6 +36,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import com.pedro.common.ConnectChecker;
 import com.pedro.encoder.input.video.CameraHelper;
@@ -69,6 +70,10 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   private Camera2Source camera;
   private Layer overlay;
   private Show show;
+  /** The players and the match, until the scorer closes it. */
+  private Fade opening;
+  /** When the match clock in the view was right, on this phone's own clock. */
+  private long clockAt;
   private Live online;
   private float zoom = 1;
   private long zoomSent;
@@ -97,7 +102,8 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   private TextView joinText, pageText;
   private View settings;
   private SurfaceView preview;
-  private LinearLayout card, keyCard;
+  private LinearLayout card;
+  private View keyCard, guide, findKey;
   private EditText key;
   private TextView code, line, dim, off;
   private boolean running, paired, unlocked, picture;
@@ -189,11 +195,20 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     guestCard.addView(side, new LinearLayout.LayoutParams(Ui.dp(this, 190), -2));
     root.addView(guestCard, place(-2, Gravity.BOTTOM | Gravity.END, m));
 
-    keyCard = Ui.column(this, 18);
-    keyCard.setBackground(Ui.box(this, Ui.NAVY));
-    keyCard.addView(Ui.text(this, "Paste your YouTube stream key", 22, Color.WHITE, true));
+    LinearLayout both = new LinearLayout(this), type = Ui.column(this, 0);
+    both.setPadding(m, m, m, m);
+    guide = guide();
+    LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, -2, 1.15f);
+    half.rightMargin = Ui.dp(this, 20);
+    both.addView(guide, half);
+    both.addView(type, new LinearLayout.LayoutParams(0, -2, 1));
+    ScrollView sheet = new ScrollView(this);
+    sheet.setBackground(Ui.box(this, Ui.NAVY));
+    sheet.addView(both);
+    keyCard = sheet;
+    type.addView(Ui.text(this, "Your stream key", 20, Color.WHITE, true), Ui.wide(this, 0));
     keyNote = Ui.text(this, "", 15, Color.WHITE, false);
-    keyCard.addView(keyNote, Ui.wide(this, 4));
+    type.addView(keyNote, Ui.wide(this, 2));
     key = new EditText(this);
     key.setSingleLine();
     key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -202,14 +217,17 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     key.setHintTextColor(Ui.RED);
     key.setBackground(Ui.box(this, Color.WHITE));
     key.setPadding(m, m * 3 / 4, m, m * 3 / 4);
-    keyCard.addView(key, Ui.wide(this, 10));
+    type.addView(key, Ui.wide(this, 10));
     LinearLayout two = new LinearLayout(this);
     two.addView(Ui.button(this, "Save key", Ui.BALL, Ui.INK, v -> saveKey()), new LinearLayout.LayoutParams(0, -2, 1));
     LinearLayout.LayoutParams no = new LinearLayout.LayoutParams(0, -2, 1);
     no.leftMargin = Ui.dp(this, 8);
     two.addView(Ui.button(this, "Cancel", 0x2EFFFFFF, Color.WHITE, v -> shutKey()), no);
-    keyCard.addView(two, Ui.wide(this, 10));
-    root.addView(keyCard, place(Ui.dp(this, 360), Gravity.CENTER, m));
+    type.addView(two, Ui.wide(this, 10));
+    findKey = Ui.button(this, "How to find it", 0x2EFFFFFF, Color.WHITE, v -> guide(true));
+    type.addView(findKey, Ui.wide(this, 8));
+    type.addView(Ui.text(this, "Never share your key. Anyone who has it can stream to your channel.", 14, 0xD9FFFFFF, false), Ui.wide(this, 10));
+    root.addView(keyCard, new FrameLayout.LayoutParams(Ui.dp(this, 360), -2, Gravity.CENTER));
 
     lens = Ui.column(this, 10);
     lens.setBackground(Ui.box(this, 0xCC0B2F3A));
@@ -250,6 +268,38 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     card.setVisibility(View.GONE);
     guestCard.setVisibility(View.GONE);
     keyCard.setVisibility(View.GONE);
+  }
+
+  /** Where a new user finds the stream key. */
+  private View guide() {
+    LinearLayout l = Ui.column(this, 0);
+    l.addView(Ui.text(this, "Connect your YouTube channel", 22, Color.WHITE, true), Ui.wide(this, 0));
+    String[] steps = {"Open studio.youtube.com in a browser and sign in. A computer is easiest. On a phone, choose “Desktop site” in the browser’s menu.", "Choose Create, then Go live.", "Open the Stream tab. Find Stream key and choose Copy.", "Come back here, paste the key and tap Save key."};
+    for (int i = 0; i < steps.length; i++) {
+      LinearLayout row = new LinearLayout(this);
+      TextView n = Ui.text(this, String.valueOf(i + 1), 16, Ui.INK, true);
+      n.setGravity(Gravity.CENTER);
+      n.setBackground(Ui.box(this, Ui.BALL));
+      LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26));
+      p.rightMargin = Ui.dp(this, 10);
+      row.addView(n, p);
+      row.addView(Ui.text(this, steps[i], 15, Color.WHITE, false), new LinearLayout.LayoutParams(0, -2, 1));
+      l.addView(row, Ui.wide(this, 9));
+    }
+    l.addView(Ui.text(this, "You only do this once. The key stays on this phone. If you change or reset it in YouTube Studio, tap YouTube key on this screen and paste the new one.", 14, 0xD9FFFFFF, false), Ui.wide(this, 11));
+    l.addView(Ui.text(this, "New to live streaming? YouTube can take up to 24 hours to turn it on the first time.", 14, 0xD9FFFFFF, false), Ui.wide(this, 6));
+    return l;
+  }
+
+  /** The steps beside the field, or only the field when the key is known already. */
+  private void guide(boolean on) {
+    guide.setVisibility(on ? View.VISIBLE : View.GONE);
+    findKey.setVisibility(on ? View.GONE : View.VISIBLE);
+    FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) keyCard.getLayoutParams();
+    int edge = Ui.dp(this, 12), all = Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels);
+    p.width = Math.min(Ui.dp(this, on ? 760 : 380), all - 2 * edge);
+    p.setMargins(edge, edge, edge, edge);
+    keyCard.setLayoutParams(p);
   }
 
   /** One of the two things an iPhone has to do: a title, a QR code and the same thing in words. */
@@ -312,7 +362,8 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   private void askKey() {
     if (wanted) { say("Tap Stop YouTube on the scoring phone first, then change the key."); return; }
     String k = youtubeKey();
-    keyNote.setText("In YouTube Studio: Create, Go live, Stream. It stays on this phone." + (k.isEmpty() ? "" : " The saved key ends in " + tail(k) + "."));
+    keyNote.setText(k.isEmpty() ? "Paste it here. You can add it later too, before you stream." : "The saved key ends in " + tail(k) + ". Paste a new one to change it.");
+    guide(k.isEmpty());
     key.setHint("");
     keyCard.setVisibility(View.VISIBLE);
     refresh();
@@ -432,6 +483,8 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     booth = new Booth(this, pass, prefs.getString("lastLive", ""));
     boolean recent = System.currentTimeMillis() - prefs.getLong("savedAt", 0) < RECENT;
     if (recent) try { view = Json.map(Json.parse(prefs.getString("view", "{}"))); } catch (RuntimeException e) { view = Json.of(); }
+    clockAt = SystemClock.elapsedRealtime() - Math.max(0, System.currentTimeMillis() - prefs.getLong("viewAt", System.currentTimeMillis()));
+    ui.postDelayed(second, 1000);
     shown = Json.str(Json.map(view.get("brk")).get("id")); // after a restart, open stats come back without the music
     stats = !shown.isEmpty();
     tracker.want(tracking());
@@ -500,9 +553,39 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     stream.getGlInterface().clearFilters();
     stream.getGlInterface().addFilter(overlay);
     dot = null;
+    opening = null;
     if (tracking()) dots();
     if (stats) open();
+    players();
   }
+
+  /** The opening screen comes on over everything else, and only fades when the scorer closes it. */
+  private void players() {
+    boolean on = view.containsKey("open");
+    if (!on) { if (opening != null) opening.on(false); return; }
+    if (overlay == null) return;
+    boolean first = opening == null;
+    if (first) opening = new Fade(R.raw.opening);
+    opening.setImage(ScoreBoard.opening(view, WIDTH, HEIGHT, photos));
+    if (first) stream.getGlInterface().addFilter(opening);
+    opening.on(true);
+  }
+
+  /** The match clock on the picture, empty between games. It stops by itself when no point has come for a while. */
+  private String clock() {
+    if (!view.containsKey("ck")) return "";
+    long now = Json.num(view.get("ck"), 0) + Math.max(0, SystemClock.elapsedRealtime() - clockAt) / 1000;
+    return ScoreBoard.clock(Math.min(now, Json.num(view.get("ckm"), 0)));
+  }
+
+  private String clockShown = "";
+  private final Runnable second = new Runnable() {
+    @Override public void run() {
+      if (!running) return;
+      if (!clock().equals(clockShown) && (stream.isStreaming() || stream.isOnPreview())) paint();
+      ui.postDelayed(this, 1000 - (SystemClock.elapsedRealtime() - clockAt) % 1000);
+    }
+  };
 
   /** Brings the stats on, softly, on a layer above everything else. Closing them only tells that layer to fade. */
   private void open() {
@@ -650,7 +733,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   }
 
   private void landed(Ball.Landing l, Pitch p) {
-    if (!running || !tracking()) return;
+    if (!running || !tracking() || Boolean.TRUE.equals(view.get("warm"))) return; // before the match nothing is measured
     double[] m = new double[2], a = new double[2], b = new double[2];
     if (dot != null && !stats && !view.containsKey("end") && p.project(l.x, l.y, 0, m) && p.project(l.x - .2, l.y, 0, a) && p.project(l.x + .2, l.y, 0, b)) {
       double wide = Math.max(12, Math.abs(b[0] - a[0]) / 2), tall = 4; // as if painted on the court, but never too small to see
@@ -670,7 +753,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
 
   @SuppressWarnings("deprecation") private int turn() { return getWindowManager().getDefaultDisplay().getRotation(); }
 
-  private void paint() { if (overlay != null) overlay.setImage(ScoreBoard.draw(view, WIDTH, HEIGHT, stats, serve, photos)); }
+  private void paint() { clockShown = clock(); if (overlay != null) overlay.setImage(ScoreBoard.draw(view, WIDTH, HEIGHT, stats, serve, clockShown, photos)); }
 
   @Override protected void onResume() { super.onResume(); if (running) Filming.start(this); if (running && usb == null && stream.isOnPreview() && !camera.isRunning()) camera.restart(); }
 
@@ -722,7 +805,9 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
       Map<String, Object> all = own.load();
       for (Map.Entry<String, Object> e : shared.load().entrySet()) if (e.getKey().contains(":")) all.put(e.getKey(), e.getValue());
       String start = "<script>const CL=" + Json.write(Json.of("token", prefs.getString("door", ""), "data", all)).replace("<", "\\u003c") + "</script><script>" + asset("browser.js") + "</script>";
-      return asset("scorer.html").replace("<script src=\"live.js\"></script>", "<script>" + asset("live.js") + "</script>").replaceFirst("<script>", java.util.regex.Matcher.quoteReplacement(start + "<script>"));
+      String html = asset("scorer.html");
+      for (String f : new String[]{"live.js", "voice.js", "manual.js"}) html = html.replace("<script src=\"" + f + "\"></script>", "<script>" + asset(f) + "</script>");
+      return html.replaceFirst("<script>", java.util.regex.Matcher.quoteReplacement(start + "<script>"));
     }
 
     @Override public boolean keep(String key, String value) {
@@ -761,7 +846,8 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
 
   @Override public void view(Map<String, Object> v) {
     view = v;
-    prefs.edit().putString("view", Json.write(v)).putLong("savedAt", System.currentTimeMillis()).apply();
+    clockAt = SystemClock.elapsedRealtime();
+    prefs.edit().putString("view", Json.write(v)).putLong("savedAt", System.currentTimeMillis()).putLong("viewAt", System.currentTimeMillis()).apply();
     String id = Json.str(Json.map(v.get("brk")).get("id"));
     boolean fresh = !id.isEmpty() && !id.equals(shown);
     shown = id;
@@ -773,6 +859,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     if (tracking()) dots();
     paint();
     if (stats) open(); else if (show != null) show.on(false);
+    players();
   }
 
   /** Kept only while this screen is open, and only while the scorer shows photos. */
@@ -784,7 +871,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
       if (b == null) return;
       if (photos.size() >= 8) photos.remove(photos.keySet().iterator().next());
       photos.put(key, b);
-      if (view.containsKey("end")) paint(); else if (stats) open();
+      if (view.containsKey("end")) paint(); else if (view.containsKey("open")) players(); else if (stats) open();
     } catch (IllegalArgumentException e) { /* a damaged photo: the initials show instead */ }
   }
 
@@ -829,7 +916,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
       if (!wanted) return;
       sending = false;
       fails++;
-      if (!accepted && fails > 4) { fail("YouTube didn’t accept the stream. Check the stream key, the mobile data, and that live streaming is turned on for the channel."); return; }
+      if (!accepted && fails > 4) { fail("YouTube didn’t accept the stream. Check the camera phone’s internet, that live streaming is turned on for the channel, and that the key is the newest one from YouTube Studio."); return; }
       if (!stream.getStreamClient().reTry(Math.min(fails, 5) * 3000L, reason, null)) { again(stream.stopStream()); ui.postDelayed(this::go, 5000); }
       tellScorer();
       refresh();
@@ -838,7 +925,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
 
   @Override public void onDisconnect() { }
 
-  @Override public void onAuthError() { ui.post(() -> { if (wanted) fail("YouTube didn’t accept the stream key."); }); }
+  @Override public void onAuthError() { ui.post(() -> { if (wanted) fail("YouTube refused the stream key. On the camera phone, tap YouTube key and paste the key from YouTube Studio again."); }); }
 
   @Override public void onAuthSuccess() { }
 

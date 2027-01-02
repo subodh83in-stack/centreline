@@ -27,12 +27,16 @@ import java.util.function.Consumer;
 /** The app's pages: choosing what this phone does, players, past matches and scoring. Only scoring uses the link to the camera phone. */
 public class ScorerActivity extends Activity implements Radio.Ear {
   private final Handler ui = new Handler(Looper.getMainLooper());
+  private SharedPreferences prefs;
   private WebView web;
   private Radio radio;
   private Desk desk;
   private Store store;
   private Umpire umpire;
   private Recorder recorder;
+  private Speaker speaker;
+  private java.util.List<Object> places;
+  private String place = "";
   private java.util.List<Object> voices;
   private boolean solo, scoring;
   /** An iPhone added players or matches on this phone while it was filming, so the page has to read them again. */
@@ -44,7 +48,7 @@ public class ScorerActivity extends Activity implements Radio.Ear {
   @Override protected void onCreate(Bundle saved) {
     super.onCreate(saved);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-    SharedPreferences prefs = getSharedPreferences("centreline", MODE_PRIVATE);
+    prefs = getSharedPreferences("centreline", MODE_PRIVATE);
     desk = new Desk(prefs.getString("pass", ""), this::tell, t -> prefs.edit().putString("pass", t).apply());
     radio = new Radio(this, false, this);
     account = new Account(this);
@@ -52,7 +56,8 @@ public class ScorerActivity extends Activity implements Radio.Ear {
     Ui.night(this);
     store = new Store(new java.io.File(getFilesDir(), "scores"));
     setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
-    umpire = new Umpire(this, list -> { voices = list; tell(Json.of("t", "voices", "list", list)); }, id -> { if (!id.equals("score")) tell(Json.of("t", "said", "id", id)); });
+    speaker = new Speaker(this, ui, prefs.getString("sound", ""), this::said, (list, now) -> { places = list; place = now; tellPlaces(); });
+    umpire = new Umpire(this, ui, speaker, list -> { voices = list; tell(Json.of("t", "voices", "list", list)); }, this::said);
     recorder = new Recorder(this, ui, (st, data) -> tell(Json.of("t", "rec", "st", st, "data", data)));
     web = new WebView(this);
     web.setBackgroundColor(Ui.NIGHT);
@@ -78,6 +83,16 @@ public class ScorerActivity extends Activity implements Radio.Ear {
     web.loadUrl("file:///android_asset/scorer.html");
   }
 
+  private void said(String id) { if (!id.startsWith("score")) tell(Json.of("t", "said", "id", id)); }
+
+  private void tellPlaces() { if (places != null) tell(Json.of("t", "outs", "list", places, "now", place)); }
+
+  /** One or more recorded calls, joined by the page. */
+  private void play(String id, String data) {
+    try { speaker.play(id, Base64.decode(data.substring(data.indexOf(',') + 1), Base64.DEFAULT)); }
+    catch (IllegalArgumentException e) { said(id); }
+  }
+
   /** What the page can ask for. */
   private final class Phone {
     @JavascriptInterface public String load() { return Json.write(store.load()); }
@@ -89,13 +104,15 @@ public class ScorerActivity extends Activity implements Radio.Ear {
         if (web == null) return;
         Map<String, Object> m = Json.map(Json.parse(text));
         switch (Json.str(m.get("t"))) {
-          case "hello": solo = Boolean.TRUE.equals(m.get("solo")); tell(Json.of("t", "start", "paired", desk.ready(), "name", account.name(), "scoring", scoring, "save", Build.VERSION.SDK_INT >= 29)); if (voices != null) tell(Json.of("t", "voices", "list", voices)); break;
+          case "hello": solo = Boolean.TRUE.equals(m.get("solo")); tell(Json.of("t", "start", "paired", desk.ready(), "name", account.name(), "scoring", scoring, "save", Build.VERSION.SDK_INT >= 29)); if (voices != null) tell(Json.of("t", "voices", "list", voices)); tellPlaces(); break;
           case "role": scoring = true; permit(); break;
           case "camera": rest(); startActivity(new Intent(ScorerActivity.this, CameraActivity.class)); break;
           case "signout": rest(); account.signOut(ScorerActivity.this, () -> { startActivity(new Intent(ScorerActivity.this, MainActivity.class)); finish(); }); break;
           case "say": umpire.say(Json.str(m.get("text")), Json.str(m.get("voice")), Boolean.TRUE.equals(m.get("add")), Json.str(m.get("id"))); break;
           case "rec": record(Boolean.TRUE.equals(m.get("on"))); break;
-          case "hush": umpire.hush(); break;
+          case "hush": umpire.hush(); speaker.hush(); break;
+          case "play": play(Json.str(m.get("id")), Json.str(m.get("data"))); break;
+          case "out": speaker.choose(Json.str(m.get("name"))); prefs.edit().putString("sound", Json.str(m.get("name"))).apply(); speaker.tell(); break;
           case "solo": solo = Boolean.TRUE.equals(m.get("on")); if (solo) { ui.removeCallbacks(beat); radio.stop(); } else permit(); break;
           case "image": image("share".equals(m.get("how")), Json.str(m.get("name")), Json.str(m.get("data"))); break;
           case "pin": solo = false; desk.pin(Json.str(m.get("pin"))); radio.drop(false); radio.again(); permit(); break;
@@ -116,6 +133,7 @@ public class ScorerActivity extends Activity implements Radio.Ear {
   private void record(boolean on) {
     if (!on) { recorder.stop(); return; }
     umpire.hush();
+    speaker.hush();
     if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { recorder.start(); return; }
     tell(Json.of("t", "rec", "st", "ask", "data", ""));
     requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MIC);
@@ -237,6 +255,7 @@ public class ScorerActivity extends Activity implements Radio.Ear {
     online.stop();
     recorder.drop();
     umpire.close();
+    speaker.close();
     super.onDestroy();
     w.destroy();
   }
