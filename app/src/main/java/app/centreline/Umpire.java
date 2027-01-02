@@ -3,6 +3,7 @@ package app.centreline;
 import android.content.Context;
 import android.media.AudioAttributes;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -23,10 +24,12 @@ final class Umpire {
   private final Map<String, Voice> voices = new HashMap<>();
   private final Consumer<List<Object>> found;
   private final TextToSpeech speech;
+  private final Consumer<String> done;
   private boolean ready;
 
-  /** found gets the voices to choose from, British first. An empty list means this phone can't speak English. */
-  Umpire(Context c, Consumer<List<Object>> found) {
+  /** found gets the voices to choose from, British first. An empty list means this phone can't speak English. done gets the id of a call that has ended, on any thread. */
+  Umpire(Context c, Consumer<List<Object>> found, Consumer<String> done) {
+    this.done = done;
     this.found = found;
     speech = new TextToSpeech(c.getApplicationContext(), status -> { ready = status == TextToSpeech.SUCCESS; list(); });
   }
@@ -35,6 +38,12 @@ final class Umpire {
   private void list() {
     List<Object> all = new ArrayList<>();
     if (ready) {
+      speech.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+        @Override public void onStart(String id) { }
+        @Override public void onDone(String id) { done.accept(id); }
+        @Override @SuppressWarnings("deprecation") public void onError(String id) { done.accept(id); }
+        @Override public void onStop(String id, boolean cut) { done.accept(id); }
+      });
       speech.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
       speech.setSpeechRate(0.92f); // slow and low, like a chair umpire
       speech.setPitch(0.88f);
@@ -63,11 +72,11 @@ final class Umpire {
   private static int rank(Voice v) { int i = ORDER.indexOf(v.getLocale().getCountry()); return i < 0 ? ORDER.size() : i; }
 
   /** A new call cuts off the one before, so the voice never falls behind the match. With after, it waits its turn. */
-  void say(String text, String voice, boolean after) {
-    if (!ready) return;
+  void say(String text, String voice, boolean after, String id) {
+    if (!ready) { done.accept(id); return; }
     Voice v = voices.get(voice);
     if (v != null) speech.setVoice(v);
-    speech.speak(text, after ? TextToSpeech.QUEUE_ADD : TextToSpeech.QUEUE_FLUSH, null, "score");
+    speech.speak(text, after ? TextToSpeech.QUEUE_ADD : TextToSpeech.QUEUE_FLUSH, null, id.isEmpty() ? "score" : id);
   }
 
   void hush() { if (ready) speech.stop(); }

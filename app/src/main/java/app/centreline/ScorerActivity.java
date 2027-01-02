@@ -32,6 +32,7 @@ public class ScorerActivity extends Activity implements Radio.Ear {
   private Desk desk;
   private Store store;
   private Umpire umpire;
+  private Recorder recorder;
   private java.util.List<Object> voices;
   private boolean solo, scoring;
   /** An iPhone added players or matches on this phone while it was filming, so the page has to read them again. */
@@ -51,12 +52,14 @@ public class ScorerActivity extends Activity implements Radio.Ear {
     Ui.night(this);
     store = new Store(new java.io.File(getFilesDir(), "scores"));
     setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
-    umpire = new Umpire(this, list -> { voices = list; tell(Json.of("t", "voices", "list", list)); });
+    umpire = new Umpire(this, list -> { voices = list; tell(Json.of("t", "voices", "list", list)); }, id -> { if (!id.equals("score")) tell(Json.of("t", "said", "id", id)); });
+    recorder = new Recorder(this, ui, (st, data) -> tell(Json.of("t", "rec", "st", st, "data", data)));
     web = new WebView(this);
     web.setBackgroundColor(Ui.NIGHT);
     web.setFitsSystemWindows(true);
     web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setDomStorageEnabled(true);
+    web.getSettings().setMediaPlaybackRequiresUserGesture(false); // the umpire's recorded calls
     web.addJavascriptInterface(new Phone(), "Phone");
     web.setWebViewClient(new WebViewClient() {
       @Override public boolean shouldOverrideUrlLoading(WebView v, android.webkit.WebResourceRequest q) { return true; }
@@ -90,7 +93,8 @@ public class ScorerActivity extends Activity implements Radio.Ear {
           case "role": scoring = true; permit(); break;
           case "camera": rest(); startActivity(new Intent(ScorerActivity.this, CameraActivity.class)); break;
           case "signout": rest(); account.signOut(ScorerActivity.this, () -> { startActivity(new Intent(ScorerActivity.this, MainActivity.class)); finish(); }); break;
-          case "say": umpire.say(Json.str(m.get("text")), Json.str(m.get("voice")), Boolean.TRUE.equals(m.get("add"))); break;
+          case "say": umpire.say(Json.str(m.get("text")), Json.str(m.get("voice")), Boolean.TRUE.equals(m.get("add")), Json.str(m.get("id"))); break;
+          case "rec": record(Boolean.TRUE.equals(m.get("on"))); break;
           case "hush": umpire.hush(); break;
           case "solo": solo = Boolean.TRUE.equals(m.get("on")); if (solo) { ui.removeCallbacks(beat); radio.stop(); } else permit(); break;
           case "image": image("share".equals(m.get("how")), Json.str(m.get("name")), Json.str(m.get("data"))); break;
@@ -106,6 +110,15 @@ public class ScorerActivity extends Activity implements Radio.Ear {
         }
       });
     }
+  }
+
+  /** Holding the button the first time brings up Android's question instead, so the page asks for another try. */
+  private void record(boolean on) {
+    if (!on) { recorder.stop(); return; }
+    umpire.hush();
+    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { recorder.start(); return; }
+    tell(Json.of("t", "rec", "st", "ask", "data", ""));
+    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MIC);
   }
 
   private final Live online = new Live(() -> ui.post(() -> tellNet()));
@@ -135,7 +148,7 @@ public class ScorerActivity extends Activity implements Radio.Ear {
     if (need.length == 0) go(); else requestPermissions(need, 1);
   }
 
-  private static final int CHOOSE = 2, CAMERA = 3;
+  private static final int CHOOSE = 2, CAMERA = 3, MIC = 4;
 
   /** A player's photo, from this phone's camera or its gallery. */
   private void camera() {
@@ -172,6 +185,7 @@ public class ScorerActivity extends Activity implements Radio.Ear {
       tell(Json.of("t", "photo", "text", "Allow Centreline to use the camera in this phone’s settings, or choose a photo."));
       return;
     }
+    if (request == MIC) { if (results.length == 0 || results[0] != PackageManager.PERMISSION_GRANTED) tell(Json.of("t", "rec", "st", "no", "data", "")); return; }
     if (names.length == 0) return;
     if (Radio.missing(this).length == 0) permit(); else tell(Json.of("t", "blocked"));
   }
@@ -221,6 +235,7 @@ public class ScorerActivity extends Activity implements Radio.Ear {
     web = null;
     radio.stop();
     online.stop();
+    recorder.drop();
     umpire.close();
     super.onDestroy();
     w.destroy();

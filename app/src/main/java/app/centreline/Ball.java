@@ -11,11 +11,22 @@ final class Ball {
   /** One landing. speed is in km/h for a serve, else 0. */
   static final class Landing {
     final double x, y, time, speed; final boolean serve;
-    double hitTime, hitY, hitZ, off, seen, after, doubt; int points;
+    double hitTime, hitX, hitY, hitZ, off, seen, after, doubt; int points;
+    /** Hit from above the head at the baseline: a serve, even when its speed isn't sure enough to show. */
+    boolean overhead;
     Landing(double x, double y, double time, double speed, boolean serve) { this.x = x; this.y = y; this.time = time; this.speed = speed; this.serve = serve; }
+
+    /** In or out. A ball that touches a line is in. A serve has to land in the box across from the server, other balls anywhere on that side. */
+    boolean in(boolean doubles) {
+      double wide = Math.abs(x) - LINE, deep = Math.abs(y) - LINE;
+      if (!serve && !overhead) return wide <= (doubles ? Pitch.DOUBLES : Pitch.SINGLES) && deep <= Pitch.BASE;
+      return wide <= Pitch.SINGLES && deep <= Pitch.SERVICE && (Math.abs(hitX) < .35 || x * Math.signum(hitX) <= LINE);
+    }
   }
 
   private static final int W = Pitch.W, H = Pitch.H, KEEP = 64, MOST = 1000;
+  /** Half a ball's mark on the ground, and a little doubt in the player's favour. */
+  private static final double LINE = .06;
   private static final double DRAG = .0199, G = 9.81, RADIUS = .033;
 
   private static final class Track {
@@ -353,7 +364,7 @@ final class Ball {
 
     double serve = serve(g, time, first, ts, xs, ys, n, q);
     Landing l = new Landing(g[0], g[1], time, serve, serve > 0);
-    l.after = worst; l.hitTime = first; l.hitY = h[1]; l.hitZ = h[2]; l.off = off; l.seen = seen; l.points = n;
+    l.after = worst; l.hitTime = first; l.hitX = h[0]; l.hitY = h[1]; l.hitZ = h[2]; l.overhead = Math.abs(h[1]) > 9.5 && Math.abs(g[1]) < 10.5 && h[2] > 2 && h[5] < .5 && speed > 21; l.off = off; l.seen = seen; l.points = n;
     return l;
   }
 

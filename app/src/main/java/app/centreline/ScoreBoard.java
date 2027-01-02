@@ -132,7 +132,7 @@ final class ScoreBoard {
     if (pics.size() == 2 || pics.size() == 4) {
       boolean two = pics.size() == 4, last = Boolean.TRUE.equals(e.get("last"));
       float x = side(c, pics, won, two ? "Winners" : "Winner", true, 60 * u, floor, u, t, r, photos);
-      side(c, pics, 1 - won, !last ? "" : two ? "Runners-up" : "Runner-up", false, x + 14 * u, floor, u, t, r, photos);
+      side(c, pics, 1 - won, e.containsKey("lo") ? Json.str(e.get("lo")) : !last ? "" : two ? "Runners-up" : "Runner-up", false, x + 14 * u, floor, u, t, r, photos);
     }
     r.setColor(DARK);
     c.drawRect(0, floor, w, h, r);
@@ -203,17 +203,6 @@ final class ScoreBoard {
     t.setColor(ink);
     t.setTextAlign(align);
     c.drawText(s, x, y, t);
-  }
-
-  /** The green mark where a ball landed: bright in the middle, soft at the edge. */
-  static Bitmap dot() {
-    Bitmap b = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888);
-    Canvas c = new Canvas(b);
-    Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-    for (int i = 0; i < 6; i++) { p.setColor(0x2239FF14); c.drawCircle(64, 64, 62 - i * 4, p); }
-    p.setColor(0xFF39FF14);
-    c.drawCircle(64, 64, 38, p);
-    return b;
   }
 
   private static String flag(List<Object> flags, int i) { return i < flags.size() ? Json.str(flags.get(i)) : ""; }

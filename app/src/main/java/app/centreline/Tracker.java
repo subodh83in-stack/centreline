@@ -26,6 +26,7 @@ final class Tracker {
   private volatile long last, looked;
   private volatile int moved;
   private volatile String wait = "";
+  private volatile boolean usb;
   private long since;
   private int sensor = -1, count;
   private double cost;
@@ -33,8 +34,8 @@ final class Tracker {
   /** landed runs on the camera's thread. */
   Tracker(BiConsumer<Ball.Landing, Pitch> landed) { this.landed = landed; }
 
-  /** off, looking (for the court), on, hot, slow, none (this phone can't do it), front or zoom (the lines can't be measured). */
-  String state() { return !on ? "off" : gone ? "none" : !wait.isEmpty() ? wait : hot ? "hot" : slow ? "slow" : pitch == null ? "looking" : "on"; }
+  /** off, looking (for the court), on, hot, slow, none (this phone can't do it), front, zoom or usb (the lines can't be measured). */
+  String state() { return !on ? "off" : gone ? "none" : usb ? "usb" : !wait.isEmpty() ? wait : hot ? "hot" : slow ? "slow" : pitch == null ? "looking" : "on"; }
 
   void want(boolean yes) {
     if (yes == on) return;
@@ -51,6 +52,9 @@ final class Tracker {
     wait = w;
     forget();
   }
+
+  /** A USB camera films, and its pictures don't come this way. */
+  void usb(boolean yes) { usb = yes; forget(); }
 
   private void forget() { pitch = null; synchronized (guesses) { guesses.clear(); } moved = 0; }
 

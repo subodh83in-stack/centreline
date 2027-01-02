@@ -2,12 +2,16 @@ package app.centreline;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.media.AudioDeviceCallback;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -34,10 +38,10 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.pedro.common.ConnectChecker;
-import com.pedro.encoder.input.gl.render.filters.object.ImageFilterRender;
 import com.pedro.encoder.input.video.CameraHelper;
 import com.pedro.encoder.input.sources.audio.MicrophoneSource;
 import com.pedro.encoder.input.sources.video.Camera2Source;
+import com.pedro.encoder.input.sources.video.VideoSource;
 import com.pedro.library.generic.GenericStream;
 import com.pedro.library.util.BitrateAdapter;
 import java.io.DataInputStream;
@@ -46,9 +50,12 @@ import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 /** The camera phone. It films, draws the score at the bottom left and streams to YouTube. Once hung up, nobody needs to touch it. */
 public class CameraActivity extends Activity implements ConnectChecker, Radio.Ear, Booth.Host {
@@ -66,7 +73,16 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   private float zoom = 1;
   private long zoomSent;
   private LinearLayout lens;
-  private TextView level;
+  private View zoomRow, codes;
+  private TextView level, micButton, keyButton, keyNote;
+  /** The USB camera while it is the one filming, else null. */
+  private Usb usb;
+  private MicrophoneSource mic;
+  private AudioManager audio;
+  /** In iPhone mode: the camera's buttons are on the screen instead of the two codes. */
+  private boolean setup;
+  private String note = "";
+  private volatile long rate;
   private ScaleGestureDetector pinch;
   private BitrateAdapter bitrate;
   private Booth booth;
@@ -90,8 +106,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   private Jingle jingle = new Jingle(new byte[0]);
   private boolean stats;
   private final Tracker tracker = new Tracker((l, p) -> ui.post(() -> landed(l, p)));
-  private ImageFilterRender dot;
-  private long dotEnds;
+  private Splash dot;
   private int serve;
   private final Map<String, Bitmap> photos = new LinkedHashMap<>();
   private String shown = "";
@@ -151,8 +166,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     TextView how = Ui.text(this, "On the other phone, choose Scoring phone and enter this code. You only do this once.", 15, Color.WHITE, false);
     how.setGravity(Gravity.CENTER);
     card.addView(how, Ui.wide(this, 8));
-    card.addView(Ui.button(this, "Change YouTube key", 0x2EFFFFFF, Color.WHITE, v -> { keyCard.setVisibility(View.VISIBLE); refresh(); }), Ui.wide(this, 10));
-    card.addView(Ui.button(this, "Score with an iPhone", 0x2EFFFFFF, Color.WHITE, v -> mode(true)), Ui.wide(this, 8));
+    card.addView(Ui.button(this, "Score with an iPhone", 0x2EFFFFFF, Color.WHITE, v -> mode(true)), Ui.wide(this, 10));
     root.addView(card, place(Ui.dp(this, 290), Gravity.BOTTOM | Gravity.END, m));
 
     guestCard = new LinearLayout(this);
@@ -170,14 +184,16 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
       catch (ActivityNotFoundException | SecurityException e) { startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS)); }
     });
     side.addView(settings, Ui.wide(this, 10));
-    side.addView(Ui.button(this, "Use an Android phone", 0x2EFFFFFF, Color.WHITE, v -> mode(false)), Ui.wide(this, 10));
+    side.addView(Ui.button(this, "Camera, mic and key", 0x2EFFFFFF, Color.WHITE, v -> { setup = true; refresh(); }), Ui.wide(this, 10));
+    side.addView(Ui.button(this, "Use an Android phone", 0x2EFFFFFF, Color.WHITE, v -> mode(false)), Ui.wide(this, 8));
     guestCard.addView(side, new LinearLayout.LayoutParams(Ui.dp(this, 190), -2));
     root.addView(guestCard, place(-2, Gravity.BOTTOM | Gravity.END, m));
 
     keyCard = Ui.column(this, 18);
     keyCard.setBackground(Ui.box(this, Ui.NAVY));
     keyCard.addView(Ui.text(this, "Paste your YouTube stream key", 22, Color.WHITE, true));
-    keyCard.addView(Ui.text(this, "In YouTube Studio: Create, Go live, Stream. It stays on this phone, so you only do this once.", 15, Color.WHITE, false), Ui.wide(this, 4));
+    keyNote = Ui.text(this, "", 15, Color.WHITE, false);
+    keyCard.addView(keyNote, Ui.wide(this, 4));
     key = new EditText(this);
     key.setSingleLine();
     key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -187,7 +203,12 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     key.setBackground(Ui.box(this, Color.WHITE));
     key.setPadding(m, m * 3 / 4, m, m * 3 / 4);
     keyCard.addView(key, Ui.wide(this, 10));
-    keyCard.addView(Ui.button(this, "Save key", Ui.BALL, Ui.INK, v -> saveKey()), Ui.wide(this, 10));
+    LinearLayout two = new LinearLayout(this);
+    two.addView(Ui.button(this, "Save key", Ui.BALL, Ui.INK, v -> saveKey()), new LinearLayout.LayoutParams(0, -2, 1));
+    LinearLayout.LayoutParams no = new LinearLayout.LayoutParams(0, -2, 1);
+    no.leftMargin = Ui.dp(this, 8);
+    two.addView(Ui.button(this, "Cancel", 0x2EFFFFFF, Color.WHITE, v -> shutKey()), no);
+    keyCard.addView(two, Ui.wide(this, 10));
     root.addView(keyCard, place(Ui.dp(this, 360), Gravity.CENTER, m));
 
     lens = Ui.column(this, 10);
@@ -203,10 +224,19 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     size.addView(out, each);
     size.addView(level, new LinearLayout.LayoutParams(Ui.dp(this, 64), -2));
     size.addView(in, each);
+    zoomRow = size;
     lens.addView(size);
-    lens.addView(Ui.button(this, "Switch camera", 0x2EFFFFFF, Color.WHITE, v -> turnAround()), Ui.wide(this, 8));
+    lens.addView(Ui.button(this, "Switch camera", 0x2EFFFFFF, Color.WHITE, v -> pickCamera()), Ui.wide(this, 6));
+    micButton = Ui.button(this, "Mic", 0x2EFFFFFF, Color.WHITE, v -> pickMic());
+    lens.addView(micButton, Ui.wide(this, 6));
+    keyButton = Ui.button(this, "YouTube key", 0x2EFFFFFF, Color.WHITE, v -> askKey());
+    lens.addView(keyButton, Ui.wide(this, 6));
+    codes = Ui.button(this, "Show the iPhone codes", 0x2EFFFFFF, Color.WHITE, v -> { setup = false; refresh(); });
+    lens.addView(codes, Ui.wide(this, 6));
+    for (View b : new View[]{micButton, keyButton}) { ((TextView) b).setSingleLine(); ((TextView) b).setEllipsize(android.text.TextUtils.TruncateAt.END); }
+    for (int i = 0; i < lens.getChildCount(); i++) { lens.getChildAt(i).setMinimumHeight(Ui.dp(this, 44)); if (lens.getChildAt(i) instanceof TextView) { ((TextView) lens.getChildAt(i)).setMinHeight(Ui.dp(this, 44)); ((TextView) lens.getChildAt(i)).setTextSize(16); } }
     lens.setVisibility(View.GONE);
-    root.addView(lens, place(-2, Gravity.CENTER_VERTICAL | Gravity.START, m));
+    root.addView(lens, place(Ui.dp(this, 212), Gravity.BOTTOM | Gravity.START, m));
     pinch = new ScaleGestureDetector(this, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
       @Override public boolean onScale(ScaleGestureDetector d) { zoom(zoom * d.getScaleFactor()); return true; }
     });
@@ -276,10 +306,43 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     if (!k.matches("[A-Za-z0-9-]{10,64}")) { key.setHint("That isn’t a stream key. Copy it again."); return; }
     prefs.edit().putString("yt", k).apply();
     error = "";
+    shutKey();
+  }
+
+  private void askKey() {
+    if (wanted) { say("Tap Stop YouTube on the scoring phone first, then change the key."); return; }
+    String k = youtubeKey();
+    keyNote.setText("In YouTube Studio: Create, Go live, Stream. It stays on this phone." + (k.isEmpty() ? "" : " The saved key ends in " + tail(k) + "."));
+    key.setHint("");
+    keyCard.setVisibility(View.VISIBLE);
+    refresh();
+  }
+
+  /** Enough of the key to compare it with YouTube Studio, and too little to use it. */
+  private static String tail(String k) { return k.substring(Math.max(0, k.length() - 4)); }
+
+  private void shutKey() {
+    key.setText("");
     keyCard.setVisibility(View.GONE);
     getSystemService(InputMethodManager.class).hideSoftInputFromWindow(key.getWindowToken(), 0);
     full();
     refresh();
+  }
+
+  /** A short message in the corner, gone after a while. */
+  private void say(String what) {
+    note = what;
+    refresh();
+    ui.removeCallbacks(unsay);
+    ui.postDelayed(unsay, 12000);
+  }
+
+  private final Runnable unsay = () -> { note = ""; refresh(); };
+
+  private void choose(String title, List<String> names, int now, IntConsumer then) {
+    new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert).setTitle(title)
+        .setSingleChoiceItems(names.toArray(new String[0]), now, (d, i) -> { d.dismiss(); then.accept(i); })
+        .setNegativeButton("Cancel", null).setOnDismissListener(d -> full()).show();
   }
 
   @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) full(); }
@@ -307,7 +370,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   }
 
   private final Runnable relock = () -> { unlocked = false; bright(); refresh(); };
-  private final Runnable unlock = () -> { unlocked = true; refresh(); ui.removeCallbacks(relock); ui.postDelayed(relock, 20000); };
+  private final Runnable unlock = () -> { unlocked = true; setup = paired; refresh(); ui.removeCallbacks(relock); ui.postDelayed(relock, 20000); };
   private final Runnable darken = () -> { if (locked()) { dim.setVisibility(View.VISIBLE); brightness(0.01f); } };
 
   private void bright() {
@@ -329,19 +392,24 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     if (!running) return;
     boolean lock = locked();
     card.setVisibility(lock || iphone || asking() ? View.GONE : View.VISIBLE);
-    guestCard.setVisibility(lock || !iphone || asking() ? View.GONE : View.VISIBLE);
+    guestCard.setVisibility(lock || !iphone || setup || asking() ? View.GONE : View.VISIBLE);
     if (iphone && !lock) invite();
     off.setVisibility(lock ? View.GONE : View.VISIBLE);
-    lens.setVisibility(lock || asking() ? View.GONE : View.VISIBLE);
+    lens.setVisibility(lock || asking() || iphone && !setup ? View.GONE : View.VISIBLE);
+    zoomRow.setVisibility(usb == null ? View.VISIBLE : View.GONE);
+    codes.setVisibility(iphone ? View.VISIBLE : View.GONE);
+    micButton.setText("Mic: " + micName());
+    keyButton.setText(youtubeKey().isEmpty() ? "Add YouTube key" : "YouTube key: " + tail(youtubeKey()));
     court.setVisibility(asking() ? View.VISIBLE : View.GONE);
     line.setBackground(Ui.box(this, sending ? 0xE6C4171C : Ui.NAVY)); // red while live, like the Live tag
     code.setText(booth.pin());
-    String now = !picture ? "Starting the camera" : sending ? "Sending video to YouTube" : wanted ? "Connecting to YouTube" : "Camera phone";
+    String now = !picture ? "Starting the camera" : sending ? "Sending video to YouTube" + (rate > 0 ? String.format(java.util.Locale.US, ", %.1f Mb/s", rate / 1e6) : "") : wanted ? "Connecting to YouTube" : "Camera phone";
     if (paired) now += "\nScoring phone connected";
     else if (!radioTrouble.isEmpty()) now += "\n" + radioTrouble;
     else if (lock) now += "\nLooking for the scoring phone";
     if (lock) now += "\nLocked. Hold for 2 seconds to unlock";
     if (!error.isEmpty()) now += "\n" + error;
+    if (!note.isEmpty()) now += "\n" + note;
     line.setText(now);
   }
 
@@ -352,6 +420,9 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     stream = new GenericStream(this, this, camera, sound());
     stream.getGlInterface().setAutoHandleOrientation(true);
     if (!prepare()) { line.setText("This phone’s camera can’t film in 720p, so it can’t be the camera phone."); return; }
+    audio = getSystemService(AudioManager.class);
+    audio.registerAudioDeviceCallback(plugs, ui);
+    useMic();
     bitrate = new BitrateAdapter(b -> stream.setVideoBitrateOnFly(Math.max(600000, b)));
     bitrate.setMaxBitrate(VIDEO + SOUND);
 
@@ -373,7 +444,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
       @Override public void surfaceDestroyed(SurfaceHolder h) { if (stream.isOnPreview()) stream.stopPreview(); }
     });
     if (preview.getHolder().getSurface().isValid()) film();
-    if (youtubeKey().isEmpty()) keyCard.setVisibility(View.VISIBLE);
+    if (youtubeKey().isEmpty()) askKey();
     radio = new Radio(this, true, this);
     if (prefs.getString("door", "").isEmpty()) prefs.edit().putString("door", Booth.secret()).apply();
     guest = new Booth(this, prefs.getString("door", ""), "");
@@ -387,7 +458,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   }
 
   private MicrophoneSource sound() {
-    MicrophoneSource mic = new MicrophoneSource();
+    mic = new MicrophoneSource();
     try (DataInputStream in = new DataInputStream(getAssets().open("break.pcm"))) {
       byte[] all = new byte[in.available()];
       in.readFully(all);
@@ -452,7 +523,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   private boolean front() { return camera != null && camera.getCameraFacing() == CameraHelper.Facing.FRONT; }
 
   private void zoom(float to) {
-    if (camera == null || !camera.isRunning()) return;
+    if (usb != null || camera == null || !camera.isRunning()) return;
     Range<Float> r = camera.getZoomRange();
     float low = Math.max(.5f, r.getLower()), high = Math.min(8, r.getUpper());
     zoom = Math.max(low, Math.min(Math.max(low, high), to));
@@ -470,7 +541,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   }
 
   /** After the last pinch: the exact zoom, and the ball tracker looks for the court again. */
-  private final Runnable settle = () -> { if (!running) return; camera.setZoom(zoom); tracker.lens(front(), zoom); };
+  private final Runnable settle = () -> { if (!running || usb != null) return; camera.setZoom(zoom); tracker.lens(front(), zoom); };
 
   /** Works while live too: the stream carries on and viewers see the picture stand still for a moment. */
   private void turnAround() {
@@ -480,29 +551,111 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
     tracker.lens(front(), zoom);
   }
 
+  /** Two cameras: one tap changes them. With a USB camera plugged in, there is a list. */
+  private void pickCamera() {
+    if (usb == null && Usb.find(this) == null) { turnAround(); return; }
+    choose("Camera", Arrays.asList("Back camera", "Front camera", "USB camera"), usb != null ? 2 : front() ? 1 : 0, i -> {
+      if (i == 2) { if (usb == null) plugIn(); return; }
+      boolean turn = front() != (i == 1);
+      if (usb != null) unplug(turn); else if (turn) turnAround();
+    });
+  }
+
+  private void plugIn() {
+    if (Usb.find(this) == null) { say("No USB camera found. Unplug it and plug it in again."); return; }
+    Usb u = new Usb(this, () -> { picture = true; say("The USB camera is filming."); tellScorer(); }, why -> { unplug(false); say(why); });
+    usb = u; // before the change, so nothing tries to start the phone's own camera again
+    tracker.usb(true);
+    try { stream.changeVideoSource(u); ensure(u); }
+    catch (RuntimeException e) { unplug(false); say("The USB camera can’t start."); return; }
+    say("Starting the USB camera. Tap OK if this phone asks.");
+  }
+
+  /** Back to the phone's own camera. The USB camera gets a moment to let go of the picture first. */
+  private void unplug(boolean turn) {
+    Usb u = usb;
+    if (u == null) return;
+    u.stop();
+    picture = false;
+    refresh();
+    ui.postDelayed(() -> {
+      if (!running || usb != u) return;
+      usb = null;
+      try { stream.changeVideoSource(camera); if (turn) camera.switchCamera(); ensure(camera); }
+      catch (RuntimeException e) { /* watch() starts it again */ }
+      zoom = 1;
+      level.setText("1.0x");
+      tracker.usb(false);
+      tracker.lens(front(), zoom);
+      refresh();
+    }, 800);
+  }
+
+  /** The library only starts a new camera if the old one was running at that moment. */
+  private void ensure(VideoSource v) {
+    if (!v.isRunning() && (stream.isOnPreview() || stream.isStreaming())) v.start(stream.getGlInterface().getSurfaceTexture());
+  }
+
+  /* ---------- the microphone ---------- */
+
+  private static final List<Integer> PHONE = Arrays.asList(AudioDeviceInfo.TYPE_BUILTIN_MIC), USB_MIC = Arrays.asList(AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY), WIRED = Arrays.asList(AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_LINE_ANALOG);
+
+  /** The mics that can be chosen now, one of each name. The first built-in one stands for the phone. */
+  private Map<String, AudioDeviceInfo> mics() {
+    Map<String, AudioDeviceInfo> all = new LinkedHashMap<>();
+    if (audio == null) return all;
+    for (AudioDeviceInfo d : audio.getDevices(AudioManager.GET_DEVICES_INPUTS)) {
+      int t = d.getType();
+      CharSequence n = d.getProductName();
+      String name = PHONE.contains(t) ? "This phone" : WIRED.contains(t) ? "Plugged-in mic" : USB_MIC.contains(t) ? "USB " + (n == null || n.length() == 0 ? "mic" : n) : null;
+      if (name != null) all.putIfAbsent(name, d);
+    }
+    return all;
+  }
+
+  private String micName() {
+    String m = prefs.getString("mic", "");
+    return m.isEmpty() ? "Automatic" : m;
+  }
+
+  /** Works while live too. A chosen mic that isn't plugged in leaves the choice to the phone until it is back. */
+  private void useMic() { if (mic != null) mic.setPreferredDevice(mics().get(prefs.getString("mic", ""))); }
+
+  private void pickMic() {
+    List<String> names = new ArrayList<>(Arrays.asList("Automatic"));
+    names.addAll(mics().keySet());
+    choose("Mic for the stream", names, names.indexOf(micName()), i -> {
+      prefs.edit().putString("mic", i == 0 ? "" : names.get(i)).apply();
+      useMic();
+      refresh();
+    });
+  }
+
+  private final AudioDeviceCallback plugs = new AudioDeviceCallback() {
+    @Override public void onAudioDevicesAdded(AudioDeviceInfo[] d) { useMic(); }
+    @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] d) {
+      useMic();
+      String m = prefs.getString("mic", "");
+      if (running && !m.isEmpty() && !mics().containsKey(m)) say(m + " was unplugged. The phone chooses the mic until it is back.");
+    }
+  };
+
   private boolean tracking() { return Boolean.TRUE.equals(view.get("ball")); }
 
-  /** The landing mark has a layer of its own, so it can fade without drawing the score again. */
+  /** The landing mark has a layer of its own, so it can move without drawing the score again. */
   private void dots() {
     if (dot != null || overlay == null) return;
-    dot = new ImageFilterRender();
-    dot.setAlpha(0f);
-    dot.setImage(ScoreBoard.dot());
-    dot.setScale(2f, 1f);
+    dot = new Splash();
     stream.getGlInterface().addFilter(dot);
   }
 
   private void landed(Ball.Landing l, Pitch p) {
     if (!running || !tracking()) return;
     double[] m = new double[2], a = new double[2], b = new double[2];
-    if (dot != null && !stats && !view.containsKey("end") && p.project(l.x, l.y, 0, m) && p.project(l.x - .3, l.y, 0, a) && p.project(l.x + .3, l.y, 0, b)) {
-      double wide = Math.max(30, Math.abs(b[0] - a[0])), tall = 8; // as if painted on the court, but never too small to see
-      if (p.project(l.x, l.y - .3, 0, a) && p.project(l.x, l.y + .3, 0, b)) tall = Math.max(9, Math.abs(b[1] - a[1]));
-      dot.setScale((float) (wide / 12.8), (float) (tall / 7.2));
-      dot.setPosition((float) ((m[0] - wide / 2) / 12.8), (float) ((m[1] - tall / 2) / 7.2));
-      dotEnds = SystemClock.elapsedRealtime() + 800; // seen about 0.2 s after the ball lands, gone 1 s after
-      ui.removeCallbacks(fade);
-      fade.run();
+    if (dot != null && !stats && !view.containsKey("end") && p.project(l.x, l.y, 0, m) && p.project(l.x - .2, l.y, 0, a) && p.project(l.x + .2, l.y, 0, b)) {
+      double wide = Math.max(12, Math.abs(b[0] - a[0]) / 2), tall = 4; // as if painted on the court, but never too small to see
+      if (p.project(l.x, l.y - .2, 0, a) && p.project(l.x, l.y + .2, 0, b)) tall = Math.max(4, Math.abs(b[1] - a[1]) / 2);
+      dot.land((float) m[0], (float) m[1], (float) wide, (float) tall, l.in(Boolean.TRUE.equals(view.get("dbl"))));
     }
     if (l.serve) {
       serve = (int) Math.round(l.speed);
@@ -513,27 +666,20 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   }
 
   private final Runnable quiet = () -> { serve = 0; paint(); };
-  private final Runnable fade = new Runnable() {
-    @Override public void run() {
-      long left = dotEnds - SystemClock.elapsedRealtime();
-      if (dot != null) dot.setAlpha(Math.max(0f, Math.min(1f, left / 700f)));
-      if (left > 0) ui.postDelayed(this, 33);
-    }
-  };
-
   private boolean hot() { return Build.VERSION.SDK_INT >= 29 && getSystemService(PowerManager.class).getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_SEVERE; }
 
   @SuppressWarnings("deprecation") private int turn() { return getWindowManager().getDefaultDisplay().getRotation(); }
 
   private void paint() { if (overlay != null) overlay.setImage(ScoreBoard.draw(view, WIDTH, HEIGHT, stats, serve, photos)); }
 
-  @Override protected void onResume() { super.onResume(); if (running) Filming.start(this); if (running && stream.isOnPreview() && !camera.isRunning()) camera.restart(); }
+  @Override protected void onResume() { super.onResume(); if (running) Filming.start(this); if (running && usb == null && stream.isOnPreview() && !camera.isRunning()) camera.restart(); }
 
   @Override protected void onDestroy() {
     super.onDestroy();
     running = false;
     wanted = false;
     Filming.stop(this);
+    if (audio != null) audio.unregisterAudioDeviceCallback(plugs);
     if (online != null) online.stop();
     if (radio != null) { radio.stop(); door.stop(); wifi.stop(); }
     ui.removeCallbacksAndMessages(null);
@@ -542,10 +688,10 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
 
   private final Runnable watch = new Runnable() {
     @Override public void run() {
-      picture = camera.isRunning();
-      if (!picture && (stream.isOnPreview() || stream.isStreaming())) try { camera.restart(); } catch (RuntimeException e) { /* another app has the camera, try again soon */ }
-      if (picture && Math.abs(camera.getZoom() - zoom) > .03f) camera.setZoom(zoom); // a camera that restarts forgets its zoom
-      if (!front()) tracker.check(camera, CameraActivity.this, turn(), hot());
+      picture = usb != null ? usb.live() : camera.isRunning();
+      if (usb == null && !picture && (stream.isOnPreview() || stream.isStreaming())) try { camera.restart(); } catch (RuntimeException e) { /* another app has the camera, try again soon */ }
+      if (usb == null && picture && Math.abs(camera.getZoom() - zoom) > .03f) camera.setZoom(zoom); // a camera that restarts forgets its zoom
+      if (usb == null && !front()) tracker.check(camera, CameraActivity.this, turn(), hot());
       if (show != null) show.lights(!hot());
       if (wanted) prefs.edit().putLong("savedAt", System.currentTimeMillis()).apply();
       tellScorer();
@@ -559,6 +705,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
   /** Either an Android phone over the direct link, or an iPhone over Wi-Fi. Only one of them can score at a time. */
   private void mode(boolean on) {
     iphone = on;
+    setup = false;
     prefs.edit().putBoolean("iphone", on).apply();
     if (on) { radio.stop(); radioTrouble = ""; port = door.start(); wifi.start(); }
     else { door.stop(); wifi.stop(); radio.start(); }
@@ -657,6 +804,7 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
       wanted = on;
       sending = accepted = false;
       fails = 0;
+      rate = 0;
       if (on) go(); else if (stream.isStreaming()) again(stream.stopStream());
     }
     refresh();
@@ -694,5 +842,5 @@ public class CameraActivity extends Activity implements ConnectChecker, Radio.Ea
 
   @Override public void onAuthSuccess() { }
 
-  @Override public void onNewBitrate(long b) { if (sending) bitrate.adaptBitrate(b, stream.getStreamClient().hasCongestion()); }
+  @Override public void onNewBitrate(long b) { rate = b; if (sending) bitrate.adaptBitrate(b, stream.getStreamClient().hasCongestion()); }
 }
