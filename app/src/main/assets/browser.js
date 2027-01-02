@@ -69,7 +69,24 @@ async function push() {
 setInterval(() => { if (line && Date.now() - heard > 13000) lost(); else { open(); push() } if (Object.keys(wait).length) save() }, 3000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (line && Date.now() - heard > 6000) lost(); clearTimeout(retry); open(); push() } });
 
-/* the umpire's voice */
+/* the umpire's recorded calls play like music, so they come out of a connected speaker and ignore silent mode. An iPhone allows that
+   after the first tap, and only for the player that was started by it */
+const A = new Audio, HUSH = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQgAAAAAAAAAAAAAAA==';
+let calling = '', url = '', free = false;
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch {}
+const called = () => { const i = calling; calling = ''; if (i) tell({t: 'said', id: i}) };
+A.onended = A.onerror = called;
+const allow = () => { if (free || calling) return; A.src = HUSH; A.play().then(() => { free = true }, () => {}) };
+for (const e of ['touchend', 'click']) document.addEventListener(e, allow, true);
+function call(m) {
+  const b = atob(m.data.slice(m.data.indexOf(',') + 1)), u = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+  A.pause(); called(); URL.revokeObjectURL(url);
+  calling = m.id; A.src = url = URL.createObjectURL(new Blob([u], {type: 'audio/wav'}));
+  A.play().then(() => { free = true }, e => { if (e.name !== 'AbortError') called() });
+}
+
+/* the phone's own voices */
 const S = self.speechSynthesis, LAND = {GB: 'British', IN: 'Indian', AU: 'Australian', US: 'American', IE: 'Irish', ZA: 'South African'}, RANK = ['GB', 'IN', 'AU', 'US'];
 const JOKES = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Kathy|Ralph|Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley)\b/;
 const land = v => v.lang.replace('_', '-').split('-')[1] || '', rank = v => (RANK.indexOf(land(v)) + 5) % 5;
@@ -88,7 +105,8 @@ self.Phone = {
     if (m.t === 'hello') { solo = !!m.solo; tell({t: 'start', paired: true, scoring: true, share: false, save: false}); list(); open() }
     else if (m.t === 'solo') { solo = m.on; taken = false; if (solo) { line?.close(); line = null; trusted = false } else open() }
     else if (m.t === 'say' && S) { if (!m.add) S.cancel(); const u = new SpeechSynthesisUtterance(m.text), v = voices.find(v => v.voiceURI === m.voice); u.lang = 'en-GB'; if (v) { u.voice = v; u.lang = v.lang } u.rate = .95; u.pitch = .88; if (m.id) u.onend = u.onerror = () => tell({t: 'said', id: m.id}); S.speak(u) }
-    else if (m.t === 'hush') S?.cancel();
+    else if (m.t === 'play') call(m);
+    else if (m.t === 'hush') { S?.cancel(); if (calling) { A.pause(); called() } }
     else if (m.t === 'view') { view = m.view; version++; push() }
     else if (m.t === 'pics') { pics = m.list; tries = tried = 0; push() }
     else if (m.t === 'send') location.href = 'whatsapp://send?text=' + encodeURIComponent(m.text);
