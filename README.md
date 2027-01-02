@@ -36,7 +36,7 @@ The page is served by the camera phone (`Door.java`) only to phones on its own W
 
 ## Tournament, category and round
 
-These are optional and chosen before Start match. They show in small letters below the score on the video, on the match pictures and in each player's match list, and are remembered for the next match. To correct them during a match, use Edit score.
+These are optional and chosen with the players, before the match. They show in small letters below the score on the video, on the match pictures and in each player's match list, and are remembered for the next match. To correct them during a match, use Edit score.
 
 A doubles category asks for two players per side, and all four players get their own buttons. Before each game, tap who is serving. From the third game of a set, the player next in the serving order is marked. In a tie-break, only the first server is asked for and the rest follow the order. Change server corrects the server of the current game.
 
@@ -48,8 +48,28 @@ In career stats, a player's doubles aces, winners, faults and errors are their o
 
 1. Open Centreline on both phones. They connect by themselves.
 2. Plug the camera phone into a power bank, turn on Do Not Disturb and hang it sideways behind the baseline.
-3. On the scoring phone, choose the two players, tap Start match and Go live on YouTube. YouTube only shows the video when a stream is waiting for it: schedule one in YouTube Studio beforehand with this phone's stream key and Auto-start on, or keep its Live Control Room open. For each point, tap what happened under the player who did it: Ace, Winner, 1st fault, Double fault or Unforced error. An error gives the point to the other player. If a good shot forced the error, tap Winner for the player who hit it. Only the server can have an ace or double fault. Stats shows the summary at any time.
+3. On the scoring phone, choose the two players and tap Start streaming on YouTube. Close the opening screen when the players are on court, and tap Warm-up is over. Start scoring when the match begins. Score without streaming goes straight to the score. YouTube only shows the video when a stream is waiting for it: schedule one in YouTube Studio beforehand with this phone's stream key and Auto-start on, or keep its Live Control Room open. For each point, tap what happened under the player who did it: Ace, Winner, 1st fault, Double fault or Unforced error. An error gives the point to the other player. If a good shot forced the error, tap Winner for the player who hit it. Only the server can have an ace or double fault. Stats shows the summary at any time.
 4. At the end tap Stop YouTube. Hold the camera phone's screen for 2 seconds, then tap Turn off camera.
+
+## Opening screen and warm-up
+
+With Start streaming on YouTube, viewers first see the players, the tournament and the format on a blurred court (`Fade.java`, `opening.glsl`). The scorer has to close it before anything else. Then comes the warm-up: the names with a Warm-up label, no score, no serve speeds and no landing dots, and the umpire says nothing. Both can only show before the first point.
+
+## Break point, set point, match point
+
+The label above the score box comes by itself, on the video and on the live score page. Only the biggest one shows. It counts for each player: break points within the game, set points within the set, match points within the match.
+
+## Match clock
+
+It starts with the scoring, shows beside the tournament name during games and hides between them. Without a point for 5 minutes it pauses. At the next point the scoring phone asks how long play stopped. That break is left out of the match time, and No break keeps all of it. Edit score can correct the total of all breaks. The match time also shows with the stats, in Past matches, on pictures and on the live score page.
+
+## Umpire voice and speakers
+
+Centreline umpire is a recorded voice that comes with the app (`voice.js`) and is used unless another voice is chosen. A name without a recording is said by the phone's own voice, or left out on an iPhone. Calls are played like music, so they follow a Bluetooth speaker. On Android 9 or newer, Umpire voice shows Sound comes from when a speaker or headphones are connected to the scoring phone. While a Bluetooth speaker is connected there, the link between the phones is asked not to disturb it, which can shorten its range.
+
+## User manual
+
+The first page has a manual with ten topics (`manual.js`). It works without internet.
 
 ## Staying awake
 
