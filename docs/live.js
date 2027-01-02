@@ -8,7 +8,7 @@ self.LiveScores = (() => {
   const get = async path => { const c = new AbortController, t = setTimeout(() => c.abort(), 9000); try { const r = await fetch(DATA + path, {signal: c.signal, cache: 'no-store'}); if (r.status === 401 || r.status === 403) return null; if (!r.ok) throw r.status; return await r.json() } finally { clearTimeout(t) } };
   const open = m => { try { const d = JSON.parse(m.d); return d && Array.isArray(d.n) && Array.isArray(d.sets) ? {...d, at: +m.at || 0} : null } catch { return null } };
   const clock = t => new Date(t).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'});
-  const state = d => d.st === 'final' ? 'Final' : d.st === 'stopped' ? 'Stopped' : Date.now() - d.at > QUIET ? 'No news since ' + clock(d.at) : 'Live';
+  const state = d => d.st === 'final' ? 'Match ended' : d.st === 'stopped' ? 'Stopped' : Date.now() - d.at > QUIET ? 'No news since ' + clock(d.at) : 'Live';
   const tag = d => { const s = state(d); return `<em class="${s === 'Live' ? 'on' : ''}">${esc(s)}</em>` };
   const names = (d, i, short) => short ? [d.s?.[i] ?? d.n[i]] : d.n.length > 2 ? [d.n[i], d.n[i + 2]] : [d.n[i]];
   const flags = (d, i) => { const c = d.n.length > 2 ? [d.c?.[i], d.c?.[i + 2]] : [d.c?.[i]]; return c.every(x => x === c[0]) ? flag(c[0]) : '' };
@@ -18,16 +18,37 @@ self.LiveScores = (() => {
 .lv form button{flex:none;width:58px;min-height:54px;border:0;border-radius:8px;background:#e6f04a;color:#17230a;display:grid;place-items:center;padding:0}
 .lvn{background:#0b2f3a;color:#fff;border-radius:10px;padding:18px;display:flex;align-items:center;gap:16px;font-size:19px;font-weight:600;line-height:1.3}.lvn b{font-size:58px;line-height:1;font-weight:800;color:#e6f04a}.lvn.t{display:block;font-weight:400;font-size:17px;line-height:1.45}.lvn.t b{display:block;font-size:21px;line-height:1.3;color:#fff;margin-bottom:4px}
 .lvm{display:block;width:100%;text-align:left;padding:0;border:0;border-radius:8px;overflow:hidden;background:#fff;color:#4c666b;font:inherit;box-shadow:0 3px 10px #0004}.lvm p{margin:0;padding:9px 12px 11px;font-size:15px;font-weight:400}body:not(.light) .lvm{background:#0b2733;color:#a8bfc3;box-shadow:0 0 0 1px #ffffff1f}
-.lv em{font-style:normal;font-weight:700;font-size:14px;border-radius:4px;padding:2px 7px;margin-right:8px;background:#5b7479;color:#fff}.lv em.on{background:#d3201c}
+.lv em{font-style:normal;font-weight:700;font-size:14px;border-radius:4px;padding:2px 7px;margin-right:8px;background:#5b7479;color:#fff}.lv em.on{background:#d3201c;animation:lvon 1.4s ease-in-out infinite}@keyframes lvon{0%,45%,100%{opacity:1}72%{opacity:.25}}@media(prefers-reduced-motion:reduce){.lv em.on{animation:none}}
+.lvs button{width:100%;min-height:52px;border:0;border-radius:8px;background:#e6f04a;color:#17230a;font:inherit;font-weight:700;font-size:18px;padding:10px 14px}.lvs .n{text-align:center;margin:0;font-size:15px}
 .lvb{width:100%;border-collapse:collapse;background:#0b2f3a;color:#fff;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}body:not(.light) .lvm .lvb{background:#061c25}.lvb td{padding:.45em .4em;text-align:center;min-width:1.9em}.lvb td:first-child{text-align:left;padding-left:.7em;width:100%;max-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lvb tr+tr td{border-top:1px solid #ffffff2e}.lvb .l{color:#ffffffa6}.lvb .g{background:#2b4b55}.lvb .p{background:#fff;color:#0b2f3a;min-width:2.3em}.lvb td b{display:inline-block;width:.42em;height:.42em;border-radius:50%;background:#e6f04a;margin-left:.4em;vertical-align:.1em}.lvb .fl{font-style:normal;margin-right:.35em;font-size:.85em}
 .lvs .lvb{font-size:clamp(23px,7vw,34px);border-radius:6px;overflow:hidden}.lvs .c{text-align:center;font-weight:600;margin:0}.lvs a{display:block;text-align:center;text-decoration:none;background:#d3201c;color:#fff;border-radius:8px;font-weight:700;padding:15px;font-size:18px}
 .lvt{background:#fff;color:#0e2b33;border-radius:10px;padding:16px;display:grid;gap:11px}body:not(.light) .lvt{background:#0b2733;color:#f2f7f6;box-shadow:0 0 0 1px #ffffff1f}.light .lvt{box-shadow:0 0 0 1px #c9d6d4}.lvt h2{display:flex;justify-content:space-between;gap:12px;margin:0;font-size:21px}.lvt h2 span+span{text-align:right}.lvt div{display:grid;grid-template-columns:62px 1fr 62px;text-align:center;align-items:end;gap:3px 8px}.lvt strong{font-size:22px;line-height:1.1}.lvt strong:first-child{text-align:left}.lvt strong:nth-child(3){text-align:right}.lvt u{grid-column:1/-1;display:flex;gap:4px;height:9px}.lvt u i{background:#0f4f4b;border-radius:3px}.lvt u i+i{background:#e0703f}body:not(.light) .lvt u i{background:#e6f04a}body:not(.light) .lvt u i+i{background:#ff9669}`;
 
   /* demo: made-up matches for the preview, which has no internet */
-  const now = Date.now(), DEMO = {demo1demo1de: {at: now, d: JSON.stringify({n: ['Dhruv Shah', 'Shah Subodh'], s: ['Shah', 'Subodh'], c: ['IN', 'IN'], ev: 'Kochi Open, Men’s Singles, Final', sets: [[6, 7, 1]], g: [5, 3], p: ['15', '30'], srv: 1, st: 'live', last: 'Last point to Subodh: winner by Subodh', yt: 'https://www.youtube.com/', R: [['Aces', 5, 8, 5, 8], ['Winners', 35, 36, 35, 36], ['Unforced errors', 34, 36, 34, 36], ['Break points won', '5/12', '4/6', 5, 4], ['Points won', 71, 70, 71, 70]]})},
+  const now = Date.now(), DEMO = {demo1demo1de: {at: now, d: JSON.stringify({n: ['Dhruv Shah', 'Shah Subodh'], s: ['Shah', 'Subodh'], c: ['IN', 'IN'], ev: 'Kochi Open, Men’s Singles, Final', sets: [[6, 7, 1]], g: [5, 3], p: ['15', '30'], srv: 1, st: 'live', last: 'Last point to Subodh: winner by Subodh', yt: 'https://www.youtube.com/', R: [['Aces', 5, 8, 5, 8], ['Winners', 35, 36, 35, 36], ['1st serve in', '74%', '72%', 74, 72], ['Double faults', 4, 4, 4, 4], ['Unforced errors', 34, 36, 34, 36], ['Break points won', '5/12', '4/6', 5, 4], ['Points won', 71, 70, 71, 70]]})},
     demo2demo2de: {at: now, d: JSON.stringify({n: ['Anand', 'Kirit Soni'], s: ['Anand', 'Soni'], c: ['IN', 'IN'], ev: 'Kochi Open, 35+ Men’s Singles, Semi Final', sets: [], g: [4, 2], p: ['40', '30'], srv: 0, st: 'live', last: 'Last point to Anand: ace by Anand', R: [['Aces', 2, 1, 2, 1], ['Points won', 24, 19, 24, 19]]})}};
 
-  return {words, flag, mount(root, {id = '', search = true, demo = false, url = null, title = () => {}} = {}) {
+  /* the score and stats as a picture to keep or send, 1080 wide */
+  async function picture(d) {
+    const R = d.R || [], c = document.createElement('canvas'), x = c.getContext('2d'), N = d.s || d.n, over = d.st === 'final', on = d.st === 'live', gap = R.length > 6 ? 90 : 104, h = 500 + (R.length ? 130 + R.length * gap : 0) + 100;
+    c.width = 1080; c.height = h; x.fillStyle = '#04161a'; x.fillRect(0, 0, 1080, h); x.textBaseline = 'middle';
+    const u = getComputedStyle(document.documentElement).getPropertyValue('--fence').match(/data:[^)"']+/)?.[0];
+    if (u) try { const g = new Image; g.src = u; await g.decode(); const k = Math.max(1080 / g.naturalWidth, h / g.naturalHeight); x.drawImage(g, (1080 - g.naturalWidth * k) / 2, (h - g.naturalHeight * k) / 2, g.naturalWidth * k, g.naturalHeight * k) } catch {}
+    const say = (t, a, b, z, k, al = 'left', w = 960, wt = 800) => { x.fillStyle = k; x.textAlign = al; do x.font = `${wt} ${Math.round(z * .9)}px Roboto,system-ui,sans-serif`; while (x.measureText(t).width > w && (z -= 2) > 16); x.fillText(t, a, b) };
+    const box = (a, b, w, v, q, k) => { x.fillStyle = k; x.beginPath(); x.roundRect ? x.roundRect(a, b, w, v, q) : x.rect(a, b, w, v); x.fill() };
+    const when = new Date(d.at || Date.now()).toLocaleString(undefined, {day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit'});
+    say(over && d.last ? d.last : `${N[0]} v ${N[1]}`, 60, 92, 80, '#fff'); if (d.ev) say(d.ev, 60, 158, 40, '#e6f04a'); say((over ? 'Match ended, ' : on ? 'Live score at ' : 'Stopped early, ') + when, 60, d.ev ? 210 : 158, 36, '#ffffffcc', 'left', 960, 500);
+    const cols = [...d.sets.map(q => [q, '#0b2f3a', q[2]]), ...(over ? [] : [[d.g || [0, 0], '#2b4b55', -1]]), ...(on ? [[d.p || ['', ''], '#fff', -1]] : [])], cw = cols.map(q => q[1] === '#fff' ? 140 : 110), W = cw.reduce((a, b) => a + b, 0);
+    box(60, 250, 960, 220, 16, '#0b2f3a'); x.save(); x.beginPath(); x.rect(60, 250, 960, 220); x.clip();
+    for (const i of [0, 1]) { const y = 305 + i * 110, f = flags(d, i); say((f ? f + ' ' : '') + N[i], 94, y, 66, '#fff', 'left', 960 - W - (on && d.srv === i ? 100 : 50)); if (on && d.srv === i) { const w = x.measureText((f ? f + ' ' : '') + N[i]).width; x.fillStyle = '#e6f04a'; x.beginPath(); x.arc(94 + w + 30, y + 2, 12, 0, 7); x.fill() } let q = 1020 - W; cols.forEach((k, j) => { x.fillStyle = k[1]; x.fillRect(q, y - 55, cw[j] + 1, 110); say(String(k[0][i]), q + cw[j] / 2, y + 3, 66, k[1] === '#fff' ? '#0b2f3a' : k[2] === 1 - i ? '#ffffff99' : '#fff', 'center'); q += cw[j] }) }
+    x.fillStyle = '#ffffff33'; x.fillRect(60, 359, 960 - W, 2); x.restore();
+    if (R.length) { const H = 110 + R.length * gap; box(60, 500, 960, H, 18, '#fff'); say(N[0], 100, 550, 46, '#0f4f4b', 'left', 420); say(N[1], 980, 550, 46, '#b8481b', 'right', 420);
+      R.forEach(([l, a, b, p, q], i) => { const y = 618 + i * gap, T = (+p || 0) + (+q || 0), g = 872, v = T ? g * (+p || 0) / T : g / 2; say(String(a), 100, y, 54, '#0e2b33', 'left', 260); say(String(b), 980, y, 54, '#0e2b33', 'right', 260); say(l, 540, y, 38, '#0e2b33', 'center', 460, 500); if (v > 0) box(100, y + 35, v, 17, 6, T ? '#0f4f4b' : '#d3dfde'); if (g - v > 0) box(108 + v, y + 35, g - v, 17, 6, T ? '#e0703f' : '#d3dfde') }) }
+    say('Centreline tennis', 540, h - 50, 32, '#ffffffcc', 'center', 960, 500);
+    return c;
+  }
+
+  return {words, flag, picture, mount(root, {id = '', search = true, demo = false, url = null, image = null, title = () => {}} = {}) {
     if (!document.getElementById('lvcss')) { const s = document.createElement('style'); s.id = 'lvcss'; s.textContent = CSS; document.head.append(s) }
     let q = '', turn = 0, es = null, timer = 0, at = '', last = null;
     const stop = () => { turn++; es?.close(); es = null; clearTimeout(timer) };
@@ -71,10 +92,27 @@ self.LiveScores = (() => {
       } catch { if (t === turn && !quiet) box.innerHTML = note('No internet', 'Check this phone’s connection, then search again.'); else if (t === turn) timer = setTimeout(() => t === turn && results(true), 20000) }
     }
 
+    /* an iPhone saves pictures from its share list; other phones and computers download them */
+    let told = '', toldOff = 0;
+    const note2 = t => { const n = root.querySelector('.lvs .n'); if (n) n.textContent = t };
+    async function save(d) {
+      const say = t => { told = t; note2(t); clearTimeout(toldOff); toldOff = setTimeout(() => { told = ''; note2('') }, 8000) };
+      try {
+        const c = await picture(d), name = `${(d.s || d.n).join(' v ').replaceAll('/', ' and ')} ${d.st === 'final' ? 'result' : 'live score'}`.replace(/[^\p{L}\p{M}\p{N} ._-]/gu, '');
+        if (image) return image(c, name);
+        const f = new File([await new Promise((y, n) => c.toBlob(b => b ? y(b) : n(), 'image/jpeg', .92))], name + '.jpg', {type: 'image/jpeg'});
+        if (/iP(hone|ad|od)/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) if (navigator.canShare?.({files: [f]})) { try { await navigator.share({files: [f]}) } catch (e) { if (e.name !== 'AbortError') throw e } return }
+        const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        say('Saved with your downloads.');
+      } catch { say('The picture couldn’t be saved. Take a screenshot instead.') }
+    }
+
     function paint(d) {
       last = d;
       const R = d.R || [], s = d.s || d.n;
-      root.innerHTML = `<div class="lvs" style="display:grid;gap:14px"><p class="c">${tag(d)}${esc(d.ev)}</p>${board(d, true)}${d.n.length > 2 ? `<p class="c">${esc(names(d, 0).join(' / '))} v ${esc(names(d, 1).join(' / '))}</p>` : ''}${d.last ? `<p class="c">${esc(d.last)}</p>` : ''}${/^https:\/\/www\.youtube\.com\//.test(d.yt || '') && d.st === 'live' ? `<a href="${esc(d.yt)}" target="_blank" rel="noopener">Watch on YouTube</a>` : ''}${R.length ? `<div class="lvt"><h2><span>${esc(s[0])}</span><span>${esc(s[1])}</span></h2>${R.map(([l, a, b, x, y]) => `<div><strong>${esc(a)}</strong><span>${esc(l)}</span><strong>${esc(b)}</strong><u><i style="flex:${+x || 0}"></i><i style="flex:${+y || 0}"></i></u></div>`).join('')}</div>` : ''}</div>`;
+      root.innerHTML = `<div class="lvs" style="display:grid;gap:14px"><p class="c">${tag(d)}${esc(d.ev)}</p>${board(d, true)}${d.n.length > 2 ? `<p class="c">${esc(names(d, 0).join(' / '))} v ${esc(names(d, 1).join(' / '))}</p>` : ''}${d.last ? `<p class="c">${esc(d.last)}</p>` : ''}${/^https:\/\/www\.youtube\.com\//.test(d.yt || '') && d.st === 'live' ? `<a href="${esc(d.yt)}" target="_blank" rel="noopener">Watch on YouTube</a>` : ''}${R.length ? `<div class="lvt"><h2><span>${esc(s[0])}</span><span>${esc(s[1])}</span></h2>${R.map(([l, a, b, x, y]) => `<div><strong>${esc(a)}</strong><span>${esc(l)}</span><strong>${esc(b)}</strong><u><i style="flex:${+x || 0}"></i><i style="flex:${+y || 0}"></i></u></div>`).join('')}</div><button type="button" data-dl>Download stats</button><p class="n" role="status"></p>` : ''}</div>`;
+      const b = root.querySelector('[data-dl]');
+      if (b) { b.onclick = () => save(d); note2(told) }
       const a = root.querySelector('a');
       if (a && url) a.onclick = e => { e.preventDefault(); url(a.href) };
       title(state(d) === 'Live' ? 'Updates by itself' : state(d));
