@@ -87,7 +87,7 @@ self.Phone = {
     const m = JSON.parse(text);
     if (m.t === 'hello') { solo = !!m.solo; tell({t: 'start', paired: true, scoring: true, share: false, save: false}); list(); open() }
     else if (m.t === 'solo') { solo = m.on; taken = false; if (solo) { line?.close(); line = null; trusted = false } else open() }
-    else if (m.t === 'say' && S) { if (!m.add) S.cancel(); const u = new SpeechSynthesisUtterance(m.text), v = voices.find(v => v.voiceURI === m.voice); u.lang = 'en-GB'; if (v) { u.voice = v; u.lang = v.lang } u.rate = .95; u.pitch = .88; S.speak(u) }
+    else if (m.t === 'say' && S) { if (!m.add) S.cancel(); const u = new SpeechSynthesisUtterance(m.text), v = voices.find(v => v.voiceURI === m.voice); u.lang = 'en-GB'; if (v) { u.voice = v; u.lang = v.lang } u.rate = .95; u.pitch = .88; if (m.id) u.onend = u.onerror = () => tell({t: 'said', id: m.id}); S.speak(u) }
     else if (m.t === 'hush') S?.cancel();
     else if (m.t === 'view') { view = m.view; version++; push() }
     else if (m.t === 'pics') { pics = m.list; tries = tried = 0; push() }
